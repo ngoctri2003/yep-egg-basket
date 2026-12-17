@@ -6,7 +6,7 @@ Tool quay thưởng cho phần trao quà YEP 2026: rổ trứng 3D trên màn h�
 | --- | --- | --- |
 | Điện thoại | `/` (mã QR trên LED trỏ tới đây) | Member |
 | Màn hình LED | `/screen` | Laptop nối LED |
-| Điều khiển | `/admin` (cần mã PIN) | Người điều khiển |
+| Điều khiển | ẩn trên `/screen`, bấm phím **P** rồi nhập PIN một lần (`/admin` chuyển về `/screen`) | Người điều khiển |
 
 ## Luật quay
 
@@ -16,7 +16,7 @@ Tool quay thưởng cho phần trao quà YEP 2026: rổ trứng 3D trên màn h�
 - **Vòng cuối (nghỉ ngơi thư giãn):** quà được giấu ngẫu nhiên trong 8 quả trứng đánh số; người điều khiển cũng không biết quả nào chứa quà gì. Bấm "Mở vòng cuối lên LED": LED hiện danh sách quà, thứ tự lên sân khấu và 8 quả trứng. Từng người lên chọn một quả: bấm vào quả đó trên LED (mở khoá LED bằng phím `P` và PIN), hoặc người điều khiển chọn số quả trên trang điều khiển rồi bấm "Đập trứng". Quà trong quả nào thì người đó nhận quà đó, và điện thoại của họ cũng hiện món quà.
 - **Người vắng mặt:** nút "Vắng: bốc người khác" bốc người thay thế. Lượt 1–2: cho đúng món quà đó, khi quà chưa lộ và lượt sau chưa bốc. Vòng cuối: giữ chỗ trong thứ tự lên sân khấu, chọn trong số người không trúng lượt 2 và chưa vào vòng cuối.
 - **Dự phòng không cần điện thoại:** nút "Dự phòng: bốc không cần điện thoại" bốc từ toàn bộ danh sách (lượt 2 bỏ người đã trúng lượt 1), rồi "Nở 1 trứng" / "Nở tất cả" để LED hiện từng người.
-- **Mất mạng hoàn toàn:** bật "Chế độ offline" ở trang điều khiển. Bốc thăm chạy trên laptop bằng danh sách đã lưu từ lần mở trang gần nhất, LED phải mở **cùng trình duyệt trên cùng laptop**. Kết quả offline chỉ có trong file CSV.
+- **Mất mạng hoàn toàn:** không còn chế độ offline; cần có mạng ở hội trường (nên chuẩn bị điểm phát 4G dự phòng).
 
 Mọi lần bốc đều chạy trên máy chủ (hàm SQL), điện thoại chỉ hiển thị kết quả, nên không ai can thiệp được từ máy mình. Quà và chỗ ở vòng cuối chỉ trả về điện thoại sau khi đập trứng.
 
@@ -67,7 +67,7 @@ Khoá anon là khoá công khai theo thiết kế của Supabase. Mọi bảng b
 ### 3. Trước đêm Gala
 
 - Đồng bộ danh sách thật từ Google Sheet, nạp danh sách quà, chạy thử 3 lượt, rồi bấm "Xoá kết quả từ lượt này (tập dượt)" ở lượt 1 (xoá luôn lượt 2 và vòng cuối) và "Xoá toàn bộ check-in (tập dượt)".
-- Trên laptop nối LED: mở `/admin` một lần khi có mạng (để lưu danh sách dự phòng offline), mở `/screen`, bấm vào màn hình một lần để bật âm thanh, F11 toàn màn hình.
+- Trên laptop nối LED: mở `/screen`, bấm phím P, nhập PIN một lần (lưu 12 giờ, dùng chung các tab cùng trình duyệt), bấm vào màn hình một lần để bật âm thanh, F11 toàn màn hình. Từ đó tool tự chạy: mở check-in, bốc lượt 1 khi mọi người đã check-in, kết thúc lượt khi mọi người đã đập (hoặc bạn bấm "Kết thúc lượt" sau khi hết giờ đếm), tự bốc lượt 2, tự mở vòng cuối lên LED. Có người vắng thì bấm "Bắt đầu lượt 1 ngay" trong bảng điều khiển.
 - Kiểm tra QR bằng vài điện thoại thật qua mạng 4G và Wi-Fi hội trường.
 
 ## Chạy thử trên máy
@@ -90,8 +90,7 @@ Dev server dùng PostgreSQL chạy trong bộ nhớ (PGlite) với đúng file `
 public/            trang tĩnh (deploy lên Vercel)
   index.html       điện thoại
   screen.html      LED
-  admin.html       điều khiển
-  assets/          egg3d.js (trứng, gà, rổ 3D), sfx.js (âm thanh), offline.js, i18n.vi.js
+  assets/          egg3d.js (trứng, gà, rổ 3D), sfx.js (âm thanh), control.js (điều khiển ẩn + tự chuyển lượt), i18n.vi.js
 supabase/schema.sql  bảng, RLS, hàm RPC
 dev/               dev server, test, kịch bản e2e, dữ liệu mẫu
 scripts/           copy thư viện vào public/vendor, sinh public/config.js
@@ -104,4 +103,3 @@ Ngôn ngữ: mã nguồn viết bằng tiếng Anh; toàn bộ chữ hiển th�
 
 - Ai biết email đồng nghiệp đều có thể check-in hộ (đã chặn trùng: mỗi email một check-in). Muốn chặn hẳn cần mã xác thực gửi email, tốn thời gian hơn.
 - Trang check-in trả về tên khi email đúng, nên có thể dò email nào có trong danh sách. Chỉ để lộ URL trong lúc diễn ra sự kiện.
-- Chế độ offline không đồng bộ ngược lên máy chủ.

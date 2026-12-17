@@ -36,8 +36,6 @@ await writeFile(new URL('assets/style.css', out), css);
 await copyFile(at('public/favicon.svg'), new URL('favicon.svg', out));
 await writeFile(new URL('screen.html', out), toCdn(await readFile(at('public/screen.html'), 'utf8')));
 await writeFile(new URL('phone.html', out), toCdn(await readFile(at('public/index.html'), 'utf8')));
-const admin = await readFile(at('public/admin.html'), 'utf8');
-await writeFile(new URL('admin.html', out), admin.replace('href="index.html"', 'href="phone.html"'));
 await copyFile(at('preview/index.html'), new URL('index.html', out));
 await copyFile(at('preview/preview.js'), new URL('preview.js', out));
 await copyFile(at('preview/memory-backend.js'), new URL('memory-backend.js', out));

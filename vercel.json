@@ -3,6 +3,7 @@
   "buildCommand": "node scripts/copy-vendor.mjs && node scripts/build-config.mjs",
   "outputDirectory": "public",
   "cleanUrls": true,
+  "redirects": [{ "source": "/admin", "destination": "/screen", "permanent": false }],
   "headers": [
     {
       "source": "/(.*)",

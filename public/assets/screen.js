@@ -26,7 +26,8 @@ import {
   ease,
   lerp,
 } from './egg3d.js';
-import { rpc, playUrl, session, LED_CHANNEL, ApiError } from './api.js';
+import { rpc, playUrl, pinVault, ApiError } from './api.js';
+import { initControl } from './control.js';
 import { t, applyI18n, roundTitle, errorText } from './i18n.vi.js';
 import * as sfx from './sfx.js';
 
@@ -47,9 +48,6 @@ const els = {
   queueList: $('queueList'),
   bottom: $('bottom'),
   soundHint: $('soundHint'),
-  offlineBadge: $('offlineBadge'),
-  pinBox: $('pinBox'),
-  pinInput: $('pinInput'),
   toast: $('toast'),
 };
 applyI18n();
@@ -439,8 +437,8 @@ els.canvas.addEventListener('click', async (event) => {
   if (current.mode !== 'stage') {
     return;
   }
-  const pin = session.get('yep.pin');
-  if (!pin && !offline) {
+  const pin = pinVault.load();
+  if (!pin) {
     return;
   }
   const rect = els.canvas.getBoundingClientRect();
@@ -454,10 +452,6 @@ els.canvas.addEventListener('click', async (event) => {
   }
   hit.egg.shake = 0.5;
   sfx.playCrack(0.5);
-  if (offline) {
-    channel?.postMessage({ type: 'stage-smash', slot: hit.slot });
-    return;
-  }
   try {
     // The next person in the stage queue gets the prize inside the egg they picked.
     await rpc('yep_admin_smash_egg', { p_pin: pin, p_result_id: null, p_slot: hit.slot });
@@ -468,31 +462,6 @@ els.canvas.addEventListener('click', async (event) => {
   }
 });
 
-window.addEventListener('keydown', (event) => {
-  if (event.target === els.pinInput) {
-    return;
-  }
-  if (event.key === 'p' || event.key === 'P') {
-    els.pinBox.classList.toggle('hidden');
-    if (!els.pinBox.classList.contains('hidden')) {
-      els.pinInput.focus();
-    }
-  }
-});
-
-els.pinBox.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const pin = els.pinInput.value;
-  try {
-    await rpc('yep_admin_overview', { p_pin: pin });
-    session.set('yep.pin', pin);
-    els.pinBox.classList.add('hidden');
-    els.pinInput.value = '';
-    toast(t('ledPinOk'));
-  } catch (err) {
-    toast(errorText(err instanceof ApiError ? err.code : 'UNKNOWN'));
-  }
-});
 
 // ---------------------------------------------------------------------------
 // State handling
@@ -643,15 +612,13 @@ function applyState(state) {
 }
 
 // ---------------------------------------------------------------------------
-// Data sources: server polling, or the operator page over BroadcastChannel (offline mode)
+// Data source: server polling
 // ---------------------------------------------------------------------------
 
-const channel = 'BroadcastChannel' in window ? new BroadcastChannel(LED_CHANNEL) : null;
-let offline = false;
 let polling = false;
 
 async function poll() {
-  if (offline || polling) {
+  if (polling) {
     return;
   }
   polling = true;
@@ -664,25 +631,12 @@ async function poll() {
   }
 }
 
-if (channel) {
-  channel.onmessage = (event) => {
-    const msg = event.data || {};
-    if (msg.type === 'offline-state') {
-      offline = true;
-      els.offlineBadge.classList.remove('hidden');
-      applyState(msg.state);
-    } else if (msg.type === 'online') {
-      offline = false;
-      els.offlineBadge.classList.add('hidden');
-      poll();
-    }
-  };
-}
 
 if (!MANUAL_CLOCK) {
   setInterval(poll, 1000);
 }
 poll();
+initControl({ toast, refreshScreen: poll });
 
 // ---------------------------------------------------------------------------
 // Audio unlock and render loop

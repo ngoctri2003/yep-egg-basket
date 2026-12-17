@@ -82,6 +82,9 @@ const NS = /^[a-z0-9-]{1,32}$/.test(location.hash.slice(1)) ? `${location.hash.s
 
 // localStorage can be unavailable (private mode, embedded views); never let it break the page.
 export const store = {
+  keyOf(key) {
+    return NS + key;
+  },
   get(key) {
     try {
       return localStorage.getItem(NS + key);
@@ -116,6 +119,30 @@ export const store = {
   },
   setJson(key, value) {
     this.set(key, JSON.stringify(value));
+  },
+};
+
+// The operator PIN lives in localStorage so every tab on this laptop shares it. It expires after
+// 12 hours and is removed on lock or when the server rejects it.
+const PIN_KEY = 'yep.pin';
+const PIN_TTL_MS = 12 * 60 * 60 * 1000;
+export const pinVault = {
+  keyOf() {
+    return NS + PIN_KEY;
+  },
+  load() {
+    const saved = store.getJson(PIN_KEY);
+    if (saved && typeof saved.pin === 'string' && saved.exp > Date.now()) {
+      return saved.pin;
+    }
+    store.remove(PIN_KEY);
+    return null;
+  },
+  save(pin) {
+    store.setJson(PIN_KEY, { pin, exp: Date.now() + PIN_TTL_MS });
+  },
+  clear() {
+    store.remove(PIN_KEY);
   },
 };
 

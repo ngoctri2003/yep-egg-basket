@@ -80,16 +80,15 @@ async function boot() {
   ({ rpc } = createMemoryBackend({ pin: PREVIEW_PIN, data }));
   window.yepBackend = { rpc };
   try {
-    // Operator page and LED unlock read the PIN from session storage, which the frames share.
-    sessionStorage.setItem('yep.pin', PREVIEW_PIN);
+    // The LED page's hidden controls read the PIN from localStorage, which the frames share.
+    localStorage.setItem('yep.pin', JSON.stringify({ pin: PREVIEW_PIN, exp: Date.now() + 12 * 3600 * 1000 }));
   } catch {
-    /* the tester types the PIN on the operator page */
+    /* the tester types the PIN in the LED page's controls (key P) */
   }
 
   $('loading').classList.add('hidden');
   $('stage').classList.remove('hidden');
   $('ledBox').append(frame('screen.html', t('previewLed')));
-  $('adminBox').append(frame('admin.html', t('previewAdmin')));
   for (let i = 0; i < 3; i++) {
     addPhone();
   }

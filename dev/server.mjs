@@ -91,5 +91,5 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`YEP egg basket dev server on http://localhost:${PORT}`);
   console.log(`  LED screen : http://localhost:${PORT}/screen`);
   console.log(`  Phone      : http://localhost:${PORT}/`);
-  console.log(`  Operator   : http://localhost:${PORT}/admin`);
+  console.log('  Controls   : open /screen, press P once to enter the PIN');
 });
