@@ -102,7 +102,59 @@ function drawNotice(res) {
   if (res.drawn < res.prizes) {
     text += `. ${t('adminDrawShort', { left: res.prizes - res.drawn })}`;
   }
+  if (res.final) {
+    text += `. ${t('adminDrawFinal', { n: res.final })}`;
+  }
   notice(text, res.drawn < res.prizes ? 'err' : 'ok');
+}
+
+function button(text, onClick, cls = 'btn') {
+  return el('button', { class: cls, type: 'button', text, onClick });
+}
+
+// The shared check-in, shown above the rounds (not used in offline mode).
+function renderLobby(lobby) {
+  const setLobby = (status) =>
+    act(
+      () => rpc('yep_admin_set_status', { p_pin: pin, p_round: 0, p_status: status }),
+      () => ({ error: 'NETWORK' }),
+    );
+  const list = [];
+  if (lobby.status === 'idle') list.push(button(t('adminOpenCheckin'), () => setLobby('checkin')));
+  if (lobby.status === 'closed') list.push(button(t('adminReopenCheckin'), () => setLobby('checkin')));
+  if (lobby.status === 'checkin') {
+    list.push(button(t('adminShowCheckin'), () => setLobby('checkin'), 'btn btn-ghost'));
+    list.push(button(t('adminPauseCheckin'), () => setLobby('closed'), 'btn btn-ghost'));
+  }
+  if (lobby.checkins > 0 && !overview.results.length) {
+    list.push(
+      button(
+        t('adminResetCheckins'),
+        () => {
+          if (window.confirm(t('adminResetCheckinsConfirm'))) {
+            act(
+              () => rpc('yep_admin_reset', { p_pin: pin, p_round: 0 }),
+              () => ({ error: 'NETWORK' }),
+            );
+          }
+        },
+        'btn btn-danger',
+      ),
+    );
+  }
+  const stat = (key, value) => el('span', {}, [el('b', { text: String(value) }), ` ${t(key)}`]);
+  return el('section', { class: 'panel', 'data-round': '0', 'data-active': String(lobby.status === 'checkin') }, [
+    el('div', { class: 'panel-head' }, [
+      el('h2', { text: t('adminLobby') }),
+      el('span', { class: `chip s-${lobby.status}`, text: t(`adminStatus_${lobby.status}`) }),
+    ]),
+    el('div', { class: 'stats' }, [
+      stat('adminCheckins', lobby.checkins),
+      stat('adminMembersCount', overview.members.length),
+    ]),
+    el('div', { class: 'actions' }, list),
+    el('p', { class: 'help', text: t('adminLobbyHint') }),
+  ]);
 }
 
 function roundActions(info) {
@@ -132,12 +184,8 @@ function roundActions(info) {
     );
 
   if (r !== 3) {
-    if (info.status === 'idle' && !offlineEngine) list.push(b('adminOpenCheckin', () => setStatus('checkin')));
-    if (info.status === 'checkin') {
-      list.push(b('adminDrawCheckin', () => draw('checkin')));
-      list.push(b('adminPauseCheckin', () => setStatus('idle'), 'btn btn-ghost'));
-    }
-    if (info.status === 'idle' || info.status === 'checkin') {
+    if (info.status === 'idle') {
+      if (!offlineEngine) list.push(button(t('adminStartRound', { n: r }), () => draw('checkin')));
       list.push(b('adminDrawAll', () => draw('all'), 'btn btn-ghost'));
     }
     if (info.status === 'drawn') {
@@ -145,7 +193,14 @@ function roundActions(info) {
       list.push(b('adminRevealAll', revealAll));
     }
   } else if (info.status === 'idle') {
-    list.push(b('adminDrawStage', () => draw('stage')));
+    if (offlineEngine) {
+      // Offline there are no phones: drawing the final queue opens it on the LED at once.
+      list.push(b('adminDrawStage', () => draw('stage')));
+    } else if (info.winners > 0) {
+      list.push(b('adminOpenFinal', () => setStatus('drawn')));
+    } else {
+      list.push(b('adminDrawStage', () => draw('stage'), 'btn btn-ghost'));
+    }
   }
   if (info.status === 'drawn') list.push(b('adminFinish', () => setStatus('done'), 'btn btn-ghost'));
   if (info.status === 'drawn' || info.status === 'done') {
@@ -186,8 +241,10 @@ function resultRow(result, info) {
     stateText = result.revealed_at ? t('adminShown') : t('adminHidden');
   }
   const actions = el('td');
-  if (!result.replaced && info.status === 'drawn' && !result.revealed_at) {
-    if (stage) {
+  // Final-round seats can be replaced before the round opens; rounds 1-2 once drawn.
+  const editable = info.status === 'drawn' || (stage && info.status === 'idle');
+  if (!result.replaced && editable && !result.revealed_at) {
+    if (stage && info.status === 'drawn') {
       // The operator enters the egg the person picked, if they did not tap it on the LED.
       const free = (overview.eggs || []).filter((e) => !e.smashed);
       const select = el(
@@ -253,15 +310,22 @@ function renderRound(info, results) {
     el('span', { class: `chip s-${info.status}`, text: t(`adminStatus_${info.status}`) }),
   ]);
   const stat = (key, value) => el('span', {}, [el('b', { text: String(value) }), ` ${t(key)}`]);
+  const phones = info.round !== 3 && !offlineEngine && info.status !== 'idle';
   const stats = el('div', { class: 'stats' }, [
-    info.round !== 3 && !offlineEngine ? stat('adminCheckins', info.checkins) : null,
+    phones ? stat('adminPlayers', info.players) : null,
+    phones ? stat('adminSmashedCount', info.smashed) : null,
     stat('adminPrizeCount', info.prizes),
     stat('adminWinners', info.winners),
     stat('adminRevealed', info.revealed),
   ]);
   const actions = el('div', { class: 'actions' }, roundActions(info));
-  const hint = info.round === 3 && info.status === 'drawn' ? el('p', { class: 'help', text: t('adminStageHint') }) : null;
-  const live = info.status === 'checkin' || info.status === 'drawn';
+  let hintText = '';
+  if (info.round === 3 && info.status === 'drawn') hintText = t('adminStageHint');
+  else if (info.round === 3 && info.status === 'idle' && info.winners > 0 && !offlineEngine) hintText = t('adminFinalHint');
+  else if (info.round === 1 && info.status === 'idle') hintText = t('adminStartRoundHint1', { prizes: info.prizes });
+  else if (info.round === 2 && info.status === 'idle') hintText = t('adminStartRoundHint2');
+  const hint = hintText ? el('p', { class: 'help', text: hintText }) : null;
+  const live = info.status === 'drawn';
   const panel = el('section', { class: 'panel', 'data-round': String(info.round), 'data-active': String(live) }, [
     head,
     stats,
@@ -292,6 +356,7 @@ function render() {
   }
   const key = JSON.stringify([
     Boolean(offlineEngine),
+    overview.lobby,
     overview.rounds,
     overview.results,
     overview.eggs,
@@ -303,6 +368,7 @@ function render() {
   }
   renderedKey = key;
   els.rounds.replaceChildren(
+    offlineEngine ? '' : renderLobby(overview.lobby),
     ...overview.rounds.map((info) =>
       renderRound(
         info,

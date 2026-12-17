@@ -59,23 +59,19 @@ function addPhone() {
 
 async function addCrowd() {
   const state = await rpc('yep_state');
-  const open = state.rounds.find((r) => r.status === 'checkin');
-  if (!open) {
+  if (state.lobby?.status !== 'checkin') {
     message(t('previewNoOpenRound'));
     return;
   }
   let added = 0;
   while (added < 10 && nextCrowd < members.length) {
-    const res = await rpc('yep_checkin', { p_round: open.round, p_email: members[nextCrowd].email });
+    const res = await rpc('yep_checkin', { p_email: members[nextCrowd].email });
     nextCrowd += 1;
     if (!res.error) {
       added += 1;
     }
   }
-  message(added ? t('previewCrowdAdded', { n: added, round: open.round }) : t('previewNoMoreMembers'));
-  if (nextCrowd >= members.length) {
-    nextCrowd = 10;
-  }
+  message(added ? t('previewCrowdAdded', { n: added }) : t('previewNoMoreMembers'));
 }
 
 async function boot() {

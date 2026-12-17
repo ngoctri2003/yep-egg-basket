@@ -1,4 +1,5 @@
-// LED screen: shows the egg basket, the check-in QR code, and animates winners as they hatch.
+// LED screen: shows the egg basket with the check-in QR code, animates round 1-2 winners as
+// their phones hatch them, and runs the final round on stage.
 import confetti from 'canvas-confetti';
 import {
   THREE,
@@ -504,6 +505,9 @@ let initialized = false;
 
 function modeOf(state) {
   const round = state.active;
+  if (round === 0) {
+    return { mode: 'checkin', round: 0, info: state.lobby }; // the shared check-in
+  }
   const info = state.rounds?.find((r) => r.round === round);
   if (!round || !info) {
     return { mode: 'idle', round: null, info: null };
@@ -511,7 +515,7 @@ function modeOf(state) {
   if (round === 3) {
     return { mode: info.status === 'idle' ? 'idle' : 'stage', round, info };
   }
-  const byStatus = { checkin: 'checkin', drawn: 'drawn', done: 'done' };
+  const byStatus = { drawn: 'drawn', done: 'done' };
   return { mode: byStatus[info.status] || 'idle', round, info };
 }
 
@@ -563,7 +567,7 @@ function enterMode(mode, round, state, animate) {
   current.round = round;
   shownIds = new Set();
 
-  els.title.textContent = round ? roundTitle(round) : t('appName');
+  els.title.textContent = round ? roundTitle(round) : t(mode === 'checkin' ? 'ledLobbyTitle' : 'appName');
   els.qrCard.classList.toggle('hidden', mode !== 'checkin');
   els.countBox.classList.toggle('hidden', mode !== 'checkin');
   els.winners.classList.toggle('hidden', mode !== 'drawn' && mode !== 'done');

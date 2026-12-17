@@ -5,14 +5,21 @@
 --   2. Set the operator PIN (at least 10 characters), also in the SQL editor:
 --        select yep_set_pin('<operator-pin>');
 --
+-- Flow:
+--   * Check-in (round 0) happens once: everyone enters their company email on their phone.
+--   * Round 1 draws its prizes at random among everyone checked in. Each person smashes
+--     an egg on their phone and sees either their prize or "better luck next time".
+--   * Round 2 draws among those checked in who did not win round 1. At the same time it
+--     draws the final-round queue (at most as many people as round 3 prizes) among those
+--     who play round 2 and do not win it. Check-in closes when round 2 is drawn.
+--   * Round 3 (final) happens on stage: the operator opens it, each person in the queue
+--     picks a numbered egg and receives the prize hidden in it.
+--
 -- Security model:
 --   * Every table has RLS enabled and no policies, and table privileges are revoked
 --     from anon/authenticated. Clients can only call the SECURITY DEFINER functions below.
 --   * Public functions (yep_state, yep_checkin, yep_my, yep_smash) never return emails.
 --   * Admin functions (yep_admin_*) require the operator PIN.
---   * All draws happen on the server; clients only display results.
---   * Expected errors are returned as {"error": "<CODE>"} instead of raised, so that
---     audit rows (for example failed PIN attempts) are committed.
 
 create table if not exists yep_members (
   id bigint generated always as identity primary key,
@@ -29,43 +36,48 @@ create table if not exists yep_prizes (
   sort_no int not null default 0
 );
 
+-- Round 0 is the shared check-in: idle, checkin (open) or closed.
+-- Rounds 1-3: idle, drawn or done.
 create table if not exists yep_rounds (
-  round smallint primary key check (round between 1 and 3),
-  status text not null default 'idle' check (status in ('idle', 'checkin', 'drawn', 'done')),
+  round smallint primary key check (round between 0 and 3),
+  status text not null default 'idle' check (status in ('idle', 'checkin', 'closed', 'drawn', 'done')),
   updated_at timestamptz not null default now()
 );
 
-insert into yep_rounds (round) values (1), (2), (3) on conflict (round) do nothing;
+insert into yep_rounds (round) values (0), (1), (2), (3) on conflict (round) do nothing;
 
+-- One check-in per member for the whole event.
 create table if not exists yep_checkins (
-  round smallint not null references yep_rounds (round),
-  member_id bigint not null references yep_members (id) on delete cascade,
+  member_id bigint primary key references yep_members (id) on delete cascade,
   token uuid not null default gen_random_uuid() unique,
+  created_at timestamptz not null default now()
+);
+
+-- Who plays a phone round (the pool at draw time), and when they smashed their egg.
+create table if not exists yep_entries (
+  round smallint not null references yep_rounds (round) check (round in (1, 2)),
+  member_id bigint not null references yep_members (id) on delete cascade,
   smashed_at timestamptz,
-  created_at timestamptz not null default now(),
   primary key (round, member_id)
 );
 
 create table if not exists yep_results (
   id bigint generated always as identity primary key,
-  round smallint not null references yep_rounds (round),
+  round smallint not null references yep_rounds (round) check (round between 1 and 3),
   member_id bigint not null references yep_members (id) on delete cascade,
-  -- Round 3 (stage) rows get their prize when the person smashes an egg; until then prize_id is null.
   prize_id bigint references yep_prizes (id) on delete cascade,
   source text not null check (source in ('checkin', 'all', 'stage')),
-  slot int not null, -- rounds 1-2: display order; round 3: order of going on stage
+  slot int not null,
   revealed_at timestamptz,
   replaced boolean not null default false,
   created_at timestamptz not null default now(),
   check (prize_id is not null or source = 'stage')
 );
 
--- One active winner per prize, and one prize per member within a round.
 create unique index if not exists yep_results_prize_uq on yep_results (round, prize_id) where not replaced;
 create unique index if not exists yep_results_member_uq on yep_results (round, member_id) where not replaced;
 
--- Round 3 eggs on stage: each hides one prize, placed at random when the round is drawn.
--- Whoever smashes an egg gets its prize (result_id links the egg to that person's result).
+-- Round 3: prizes hidden in numbered eggs; result_id is set when someone smashes the egg.
 create table if not exists yep_eggs (
   round smallint not null references yep_rounds (round),
   slot int not null,
@@ -92,12 +104,14 @@ alter table yep_members enable row level security;
 alter table yep_prizes enable row level security;
 alter table yep_rounds enable row level security;
 alter table yep_checkins enable row level security;
+alter table yep_entries enable row level security;
 alter table yep_results enable row level security;
 alter table yep_eggs enable row level security;
 alter table yep_config enable row level security;
 alter table yep_audit enable row level security;
 
-revoke all on yep_members, yep_prizes, yep_rounds, yep_checkins, yep_results, yep_eggs, yep_config, yep_audit
+revoke all on yep_members, yep_prizes, yep_rounds, yep_checkins, yep_entries, yep_results, yep_eggs,
+  yep_config, yep_audit
   from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
@@ -133,11 +147,28 @@ begin
      and encode(sha256(convert_to(v_salt || p_pin, 'UTF8')), 'hex') = v_hash then
     return true;
   end if;
-  -- No artificial delay: it would hold a pooled connection per guess. The 10+ character
-  -- PIN makes guessing impractical; failed attempts are kept in yep_audit for review.
   insert into yep_audit (action) values ('pin_fail');
   return false;
 end $$;
+
+create or replace function yep__parse_uuid(p_text text) returns uuid
+language plpgsql immutable set search_path = public as $$
+begin
+  if p_text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    return p_text::uuid;
+  end if;
+  return null;
+end $$;
+
+create or replace function yep__lobby() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'status', r.status,
+    'updated_at', r.updated_at,
+    'checkins', (select count(*) from yep_checkins)
+  )
+  from yep_rounds r where r.round = 0;
+$$;
 
 create or replace function yep__round_stats(p_round smallint) returns jsonb
 language sql stable security definer set search_path = public as $$
@@ -145,7 +176,8 @@ language sql stable security definer set search_path = public as $$
     'round', r.round,
     'status', r.status,
     'updated_at', r.updated_at,
-    'checkins', (select count(*) from yep_checkins c where c.round = r.round),
+    'players', (select count(*) from yep_entries e where e.round = r.round),
+    'smashed', (select count(*) from yep_entries e where e.round = r.round and e.smashed_at is not null),
     'prizes', (select count(*) from yep_prizes p where p.round = r.round),
     'winners', (select count(*) from yep_results x where x.round = r.round and not x.replaced),
     'revealed', (select count(*) from yep_results x
@@ -155,63 +187,134 @@ language sql stable security definer set search_path = public as $$
   from yep_rounds r where r.round = p_round;
 $$;
 
-create or replace function yep__parse_uuid(p_text text) returns uuid
-language plpgsql immutable as $$
-begin
-  if p_text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
-    return p_text::uuid;
-  end if;
-  return null;
-end $$;
+-- The step the LED shows: the open check-in or the most recently changed round.
+create or replace function yep__active() returns smallint
+language sql stable security definer set search_path = public as $$
+  select r.round from yep_rounds r
+   where (r.round = 0 and r.status = 'checkin') or (r.round > 0 and r.status <> 'idle')
+   order by r.updated_at desc, r.round desc
+   limit 1;
+$$;
 
--- Phone view of one check-in token. Prize is only returned after the egg is smashed.
+-- Everything a phone may know about its own player.
 create or replace function yep__my(p_token uuid) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare
-  v_round smallint;
   v_member bigint;
   v_name text;
-  v_smashed timestamptz;
+  v_rounds jsonb := '[]'::jsonb;
+  v_round smallint;
   v_status text;
+  v_played boolean;
+  v_smashed boolean;
   v_prize text;
   v_won boolean;
+  v_r2_smashed boolean := false;
+  v_final_in boolean;
+  v_final_prize text;
 begin
-  select c.round, c.member_id, m.name, c.smashed_at
-    into v_round, v_member, v_name, v_smashed
+  select c.member_id, m.name into v_member, v_name
     from yep_checkins c join yep_members m on m.id = c.member_id
    where c.token = p_token;
   if not found then
     return jsonb_build_object('error', 'TOKEN_INVALID');
   end if;
-  select status into v_status from yep_rounds where round = v_round;
-  select p.name into v_prize
-    from yep_results x join yep_prizes p on p.id = x.prize_id
-   where x.round = v_round and x.member_id = v_member and not x.replaced;
-  v_won := v_prize is not null;
+
+  foreach v_round in array array[1, 2]::smallint[] loop
+    select status into v_status from yep_rounds where round = v_round;
+    select true, e.smashed_at is not null into v_played, v_smashed
+      from yep_entries e where e.round = v_round and e.member_id = v_member;
+    v_played := coalesce(v_played, false);
+    v_smashed := coalesce(v_smashed, false);
+    select p.name into v_prize
+      from yep_results x join yep_prizes p on p.id = x.prize_id
+     where x.round = v_round and x.member_id = v_member and not x.replaced;
+    v_won := v_prize is not null;
+    if v_round = 2 then
+      v_r2_smashed := v_smashed;
+    end if;
+    v_rounds := v_rounds || jsonb_build_object(
+      'round', v_round,
+      'status', v_status,
+      'played', v_played,
+      'smashed', v_smashed,
+      'won', case when v_smashed then v_won end,
+      'prize', case when v_smashed then v_prize end
+    );
+    v_played := null;
+    v_smashed := null;
+    v_prize := null;
+  end loop;
+
+  -- The final-round seat is only told after the round 2 egg is smashed, so it does not
+  -- give away the round 2 result early.
+  select true, p.name into v_final_in, v_final_prize
+    from yep_results x left join yep_prizes p on p.id = x.prize_id
+   where x.round = 3 and x.member_id = v_member and not x.replaced;
+
   return jsonb_build_object(
-    'round', v_round,
     'name', v_name,
-    'status', v_status,
-    'smashed', v_smashed is not null,
-    'won', case when v_smashed is not null then v_won end,
-    'prize', case when v_smashed is not null then v_prize end
+    'lobby', (select status from yep_rounds where round = 0),
+    'rounds', v_rounds,
+    'final', jsonb_build_object(
+      'status', (select status from yep_rounds where round = 3),
+      'in', case when v_r2_smashed then coalesce(v_final_in, false) end,
+      'prize', case when v_r2_smashed then v_final_prize end
+    )
   );
 end $$;
 
+-- Draws the final-round queue among round 2 players who did not win round 2, and hides
+-- the round 3 prizes in numbered eggs. The round stays idle until the operator opens it.
+create or replace function yep__draw_stage() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_prizes int;
+  v_pool int;
+  v_drawn int;
+begin
+  select count(*) into v_prizes from yep_prizes where round = 3;
+  if v_prizes = 0 then
+    return jsonb_build_object('error', 'NO_PRIZES');
+  end if;
+  select count(*) into v_pool
+    from yep_entries e
+   where e.round = 2
+     and not exists (select 1 from yep_results x
+                      where x.round = 2 and not x.replaced and x.member_id = e.member_id);
+  if v_pool = 0 then
+    return jsonb_build_object('error', 'EMPTY_POOL');
+  end if;
+  insert into yep_results (round, member_id, prize_id, source, slot)
+  select 3, q.member_id, null, 'stage', q.rn
+    from (select e.member_id, row_number() over (order by gen_random_uuid()) as rn
+            from yep_entries e
+           where e.round = 2
+             and not exists (select 1 from yep_results x
+                              where x.round = 2 and not x.replaced and x.member_id = e.member_id)) q
+   where q.rn <= v_prizes;
+  get diagnostics v_drawn = row_count;
+  insert into yep_eggs (round, slot, prize_id)
+  select 3, row_number() over (order by gen_random_uuid()), p.id
+    from yep_prizes p where p.round = 3;
+  update yep_rounds set status = 'idle' where round = 3;
+  insert into yep_audit (action, detail) values ('draw', jsonb_build_object(
+    'round', 3, 'source', 'stage', 'pool', v_pool, 'prizes', v_prizes, 'drawn', v_drawn));
+  return jsonb_build_object('ok', true, 'round', 3, 'source', 'stage',
+    'pool', v_pool, 'prizes', v_prizes, 'drawn', v_drawn);
+end $$;
+
 -- ---------------------------------------------------------------------------
--- Public functions
+-- Public functions (phones and LED)
 -- ---------------------------------------------------------------------------
 
--- LED screen state. Round 1-2 winners appear only after they are revealed.
--- Round 3 (stage) shows the queue of drawn names, the prize list, and the eggs; an egg's prize
--- and the person who smashed it appear only once it is smashed.
 create or replace function yep_state() returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
     'now', now(),
-    'active', (select r.round from yep_rounds r where r.status <> 'idle'
-               order by r.updated_at desc limit 1),
-    'rounds', (select jsonb_agg(yep__round_stats(r.round) order by r.round) from yep_rounds r),
+    'active', yep__active(),
+    'lobby', yep__lobby(),
+    'rounds', (select jsonb_agg(yep__round_stats(r.round) order by r.round) from yep_rounds r where r.round > 0),
     'results', coalesce((
       select jsonb_agg(jsonb_build_object(
                'id', x.id,
@@ -225,7 +328,9 @@ language sql stable security definer set search_path = public as $$
         from yep_results x
         join yep_members m on m.id = x.member_id
         left join yep_prizes p on p.id = x.prize_id
-       where not x.replaced and (x.revealed_at is not null or x.round = 3)
+       where not x.replaced
+         and (x.revealed_at is not null
+              or (x.round = 3 and (select status from yep_rounds where round = 3) <> 'idle'))
     ), '[]'::jsonb),
     'eggs', coalesce((
       select jsonb_agg(jsonb_build_object(
@@ -239,7 +344,7 @@ language sql stable security definer set search_path = public as $$
         join yep_prizes p on p.id = e.prize_id
         left join yep_results x on x.id = e.result_id
         left join yep_members m on m.id = x.member_id
-       where e.round = 3
+       where e.round = 3 and (select status from yep_rounds where round = 3) <> 'idle'
     ), '[]'::jsonb),
     'stage_prizes', coalesce((
       select jsonb_agg(jsonb_build_object(
@@ -252,7 +357,7 @@ language sql stable security definer set search_path = public as $$
   );
 $$;
 
-create or replace function yep_checkin(p_round int, p_email text) returns jsonb
+create or replace function yep_checkin(p_email text) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   v_status text;
@@ -260,24 +365,21 @@ declare
   v_name text;
   v_token uuid;
 begin
-  if p_round not in (1, 2) then
-    return jsonb_build_object('error', 'ROUND_INVALID');
-  end if;
   if p_email is null or length(p_email) > 254 then
     return jsonb_build_object('error', 'EMAIL_NOT_FOUND');
   end if;
-  select status into v_status from yep_rounds where round = p_round for share;
+  select status into v_status from yep_rounds where round = 0 for share;
   if v_status <> 'checkin' then
-    return jsonb_build_object('error', 'ROUND_NOT_OPEN');
+    return jsonb_build_object('error', 'CHECKIN_CLOSED');
   end if;
   select id, name into v_member_id, v_name from yep_members where email = lower(btrim(p_email));
   if not found then
     return jsonb_build_object('error', 'EMAIL_NOT_FOUND');
   end if;
-  insert into yep_checkins (round, member_id) values (p_round, v_member_id)
-    on conflict (round, member_id) do update set round = excluded.round
+  insert into yep_checkins (member_id) values (v_member_id)
+    on conflict (member_id) do update set member_id = excluded.member_id
     returning token into v_token;
-  return jsonb_build_object('token', v_token, 'name', v_name, 'round', p_round);
+  return jsonb_build_object('token', v_token, 'name', v_name);
 end $$;
 
 create or replace function yep_my(p_token text) returns jsonb
@@ -291,36 +393,41 @@ begin
   return yep__my(v_token);
 end $$;
 
-create or replace function yep_smash(p_token text) returns jsonb
+create or replace function yep_smash(p_token text, p_round int) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   v_token uuid := yep__parse_uuid(p_token);
-  v_round smallint;
   v_member bigint;
   v_status text;
 begin
   if v_token is null then
     return jsonb_build_object('error', 'TOKEN_INVALID');
   end if;
-  select round, member_id into v_round, v_member from yep_checkins where token = v_token;
+  select member_id into v_member from yep_checkins where token = v_token;
   if not found then
     return jsonb_build_object('error', 'TOKEN_INVALID');
   end if;
-  select status into v_status from yep_rounds where round = v_round;
+  if p_round is null or p_round not in (1, 2) then
+    return jsonb_build_object('error', 'ROUND_INVALID');
+  end if;
+  select status into v_status from yep_rounds where round = p_round;
   if v_status not in ('drawn', 'done') then
     return jsonb_build_object('error', 'NOT_DRAWN');
   end if;
-  update yep_checkins set smashed_at = coalesce(smashed_at, now()) where token = v_token;
+  update yep_entries set smashed_at = coalesce(smashed_at, now())
+   where round = p_round and member_id = v_member;
+  if not found then
+    return jsonb_build_object('error', 'NOT_PLAYING');
+  end if;
   update yep_results set revealed_at = coalesce(revealed_at, now())
-   where round = v_round and member_id = v_member and not replaced;
+   where round = p_round and member_id = v_member and not replaced;
   return yep__my(v_token);
 end $$;
 
 -- ---------------------------------------------------------------------------
--- Admin functions (operator PIN required)
+-- Operator functions (PIN required)
 -- ---------------------------------------------------------------------------
 
--- Overview writes an audit row on a bad PIN, so it is VOLATILE.
 create or replace function yep_admin_overview(p_pin text) returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
 begin
@@ -329,9 +436,11 @@ begin
   end if;
   return jsonb_build_object(
     'now', now(),
-    'rounds', (select jsonb_agg(yep__round_stats(r.round) order by r.round) from yep_rounds r),
+    'lobby', yep__lobby(),
+    'rounds', (select jsonb_agg(yep__round_stats(r.round) order by r.round) from yep_rounds r where r.round > 0),
     'members', coalesce((select jsonb_agg(jsonb_build_object(
-                 'id', m.id, 'email', m.email, 'name', m.name, 'team', m.team) order by m.id)
+                 'id', m.id, 'email', m.email, 'name', m.name, 'team', m.team,
+                 'checked_in', exists (select 1 from yep_checkins c where c.member_id = m.id)) order by m.id)
                from yep_members m), '[]'::jsonb),
     'prizes', coalesce((select jsonb_agg(jsonb_build_object(
                  'id', p.id, 'round', p.round, 'name', p.name, 'note', p.note) order by p.round, p.sort_no, p.id)
@@ -352,8 +461,33 @@ begin
   );
 end $$;
 
--- Replaces the member list and/or the prize list. Pass null to keep a list unchanged.
--- members: [{"email","name","team"}], prizes: [{"round","name","note"}]
+-- Shared validation of a member list: returns null when valid, else an error object.
+create or replace function yep__check_members(p_members jsonb) returns jsonb
+language plpgsql immutable set search_path = public as $$
+declare
+  v_bad jsonb;
+begin
+  if p_members is null or jsonb_typeof(p_members) <> 'array' or jsonb_array_length(p_members) = 0 then
+    return jsonb_build_object('error', 'INVALID_MEMBERS', 'detail', '[]'::jsonb);
+  end if;
+  select jsonb_agg(e.ord) into v_bad
+    from jsonb_array_elements(p_members) with ordinality as e(val, ord)
+   where jsonb_typeof(e.val) <> 'object'
+      or coalesce(lower(btrim(e.val ->> 'email')), '') !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'
+      or length(btrim(coalesce(e.val ->> 'name', ''))) = 0;
+  if v_bad is not null then
+    return jsonb_build_object('error', 'INVALID_MEMBERS', 'detail', v_bad);
+  end if;
+  select jsonb_agg(d.email) into v_bad from (
+    select lower(btrim(val ->> 'email')) as email
+      from jsonb_array_elements(p_members) as e(val)
+     group by 1 having count(*) > 1) d;
+  if v_bad is not null then
+    return jsonb_build_object('error', 'DUPLICATE_EMAILS', 'detail', v_bad);
+  end if;
+  return null;
+end $$;
+
 create or replace function yep_admin_import(p_pin text, p_members jsonb, p_prizes jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -367,22 +501,9 @@ begin
   end if;
 
   if p_members is not null then
-    if jsonb_typeof(p_members) <> 'array' or jsonb_array_length(p_members) = 0 then
-      return jsonb_build_object('error', 'INVALID_MEMBERS', 'detail', '[]'::jsonb);
-    end if;
-    select jsonb_agg(e.ord) into v_bad
-      from jsonb_array_elements(p_members) with ordinality as e(val, ord)
-     where coalesce(lower(btrim(e.val ->> 'email')), '') !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'
-        or length(btrim(coalesce(e.val ->> 'name', ''))) = 0;
+    v_bad := yep__check_members(p_members);
     if v_bad is not null then
-      return jsonb_build_object('error', 'INVALID_MEMBERS', 'detail', v_bad);
-    end if;
-    select jsonb_agg(d.email) into v_bad from (
-      select lower(btrim(val ->> 'email')) as email
-        from jsonb_array_elements(p_members) as e(val)
-       group by 1 having count(*) > 1) d;
-    if v_bad is not null then
-      return jsonb_build_object('error', 'DUPLICATE_EMAILS', 'detail', v_bad);
+      return v_bad;
     end if;
   end if;
 
@@ -400,6 +521,7 @@ begin
   end if;
 
   if p_members is not null then
+    delete from yep_entries;
     delete from yep_checkins;
     delete from yep_members;
     insert into yep_members (email, name, team)
@@ -408,6 +530,7 @@ begin
   end if;
 
   if p_prizes is not null then
+    delete from yep_eggs;
     delete from yep_prizes;
     insert into yep_prizes (round, name, note, sort_no)
     select (val ->> 'round')::smallint, btrim(val ->> 'name'),
@@ -423,7 +546,57 @@ begin
     'prizes', (select count(*) from yep_prizes));
 end $$;
 
--- Transitions: idle <-> checkin (rounds 1-2), drawn -> done, any -> same status re-shows it on the LED.
+-- Makes the member list match p_members (from the Google Sheet): adds new emails, updates
+-- names and teams, removes emails no longer listed. Check-ins of kept members stay.
+-- A member who already holds a result cannot be removed.
+create or replace function yep_admin_sync_members(p_pin text, p_members jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_bad jsonb;
+  v_added int;
+  v_updated int;
+  v_removed int;
+begin
+  if not yep__pin_ok(p_pin) then
+    return jsonb_build_object('error', 'BAD_PIN');
+  end if;
+  v_bad := yep__check_members(p_members);
+  if v_bad is not null then
+    return v_bad;
+  end if;
+
+  create temporary table yep_tmp_sync on commit drop as
+  select lower(btrim(val ->> 'email')) as email, btrim(val ->> 'name') as name,
+         nullif(btrim(coalesce(val ->> 'team', '')), '') as team
+    from jsonb_array_elements(p_members) as e(val);
+
+  select jsonb_agg(m.email order by m.email) into v_bad
+    from yep_members m
+   where not exists (select 1 from yep_tmp_sync s where s.email = m.email)
+     and exists (select 1 from yep_results x where x.member_id = m.id and not x.replaced);
+  if v_bad is not null then
+    drop table yep_tmp_sync;
+    return jsonb_build_object('error', 'MEMBER_HAS_RESULT', 'detail', v_bad);
+  end if;
+
+  delete from yep_members m where not exists (select 1 from yep_tmp_sync s where s.email = m.email);
+  get diagnostics v_removed = row_count;
+  update yep_members m set name = s.name, team = s.team
+    from yep_tmp_sync s
+   where s.email = m.email and (m.name is distinct from s.name or m.team is distinct from s.team);
+  get diagnostics v_updated = row_count;
+  insert into yep_members (email, name, team)
+  select s.email, s.name, s.team from yep_tmp_sync s
+   where not exists (select 1 from yep_members m where m.email = s.email);
+  get diagnostics v_added = row_count;
+  drop table yep_tmp_sync;
+
+  insert into yep_audit (action, detail) values ('sync_members', jsonb_build_object(
+    'added', v_added, 'updated', v_updated, 'removed', v_removed));
+  return jsonb_build_object('ok', true, 'members', (select count(*) from yep_members),
+    'added', v_added, 'updated', v_updated, 'removed', v_removed);
+end $$;
+
 create or replace function yep_admin_set_status(p_pin text, p_round int, p_status text) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -437,17 +610,21 @@ begin
     return jsonb_build_object('error', 'ROUND_INVALID');
   end if;
   if p_status = v_status then
-    null; -- only bump updated_at so the LED switches to this round
-  elsif p_status = 'checkin' then
-    if p_round not in (1, 2) or v_status <> 'idle' then
+    -- Same status: only bumps updated_at so the LED switches to this step.
+    if v_status = 'idle' or (p_round = 0 and v_status <> 'checkin') then
       return jsonb_build_object('error', 'BAD_TRANSITION');
     end if;
-    if exists (select 1 from yep_rounds where status = 'checkin' and round <> p_round) then
-      return jsonb_build_object('error', 'OTHER_ROUND_OPEN');
-    end if;
-  elsif p_status = 'idle' then
-    if v_status <> 'checkin' then
+  elsif p_round = 0 then
+    if not ((p_status = 'checkin' and v_status in ('idle', 'closed')) or (p_status = 'closed' and v_status = 'checkin')) then
       return jsonb_build_object('error', 'BAD_TRANSITION');
+    end if;
+  elsif p_status = 'drawn' then
+    -- Only the final round is opened by hand; its queue was drawn with round 2.
+    if p_round <> 3 or v_status <> 'idle' then
+      return jsonb_build_object('error', 'BAD_TRANSITION');
+    end if;
+    if not exists (select 1 from yep_results where round = 3 and not replaced) then
+      return jsonb_build_object('error', 'EMPTY_POOL');
     end if;
   elsif p_status = 'done' then
     if v_status <> 'drawn' then
@@ -459,50 +636,49 @@ begin
   update yep_rounds set status = p_status, updated_at = now() where round = p_round;
   insert into yep_audit (action, detail)
     values ('set_status', jsonb_build_object('round', p_round, 'from', v_status, 'to', p_status));
+  if p_round = 0 then
+    return yep__lobby();
+  end if;
   return yep__round_stats(p_round::smallint);
 end $$;
 
--- Draws winners for a round.
---   rounds 1-2, source 'checkin': pool = members who checked in for this round
---   rounds 1-2, source 'all'    : backup mode without phones, pool = all members
---   round 3                     : pool = members with no prize in rounds 1-2, limited to people
---                                 who checked in at least once when there are enough of them.
---                                 Drawn people form the stage queue (no prize yet), and the prizes
---                                 are hidden in numbered eggs in random order.
+-- Round 1: prizes go to random people among everyone checked in ('checkin'), or among all
+-- members when phones cannot be used ('all').
+-- Round 2: the same among those who did not win round 1; also closes check-in and draws
+-- the final-round queue.
+-- Round 3: draws the final-round queue again after it was reset (source is ignored).
 create or replace function yep_admin_draw(p_pin text, p_round int, p_source text) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   v_status text;
-  v_source text;
-  v_present_only boolean := false;
   v_prizes int;
   v_pool int;
   v_drawn int;
+  v_stage jsonb;
 begin
   if not yep__pin_ok(p_pin) then
     return jsonb_build_object('error', 'BAD_PIN');
   end if;
   select status into v_status from yep_rounds where round = p_round for update;
-  if not found then
+  if not found or p_round = 0 then
     return jsonb_build_object('error', 'ROUND_INVALID');
   end if;
   if exists (select 1 from yep_results where round = p_round) then
     return jsonb_build_object('error', 'ALREADY_DRAWN');
   end if;
 
-  if p_round in (1, 2) then
-    if p_source = 'checkin' and v_status = 'checkin' then
-      v_source := 'checkin';
-    elsif p_source = 'all' and v_status in ('idle', 'checkin') then
-      v_source := 'all';
-    else
-      return jsonb_build_object('error', 'BAD_TRANSITION');
+  if p_round = 3 then
+    if not exists (select 1 from yep_rounds where round = 2 and status in ('drawn', 'done')) then
+      return jsonb_build_object('error', 'PREVIOUS_ROUND_FIRST');
     end if;
-  else
-    if v_status <> 'idle' then
-      return jsonb_build_object('error', 'BAD_TRANSITION');
-    end if;
-    v_source := 'stage';
+    return yep__draw_stage();
+  end if;
+
+  if p_source is null or p_source not in ('checkin', 'all') or v_status <> 'idle' then
+    return jsonb_build_object('error', 'BAD_TRANSITION');
+  end if;
+  if p_round = 2 and not exists (select 1 from yep_rounds where round = 1 and status in ('drawn', 'done')) then
+    return jsonb_build_object('error', 'PREVIOUS_ROUND_FIRST');
   end if;
 
   select count(*) into v_prizes from yep_prizes where round = p_round;
@@ -510,60 +686,42 @@ begin
     return jsonb_build_object('error', 'NO_PRIZES');
   end if;
 
-  if v_source = 'stage' then
-    select count(*) >= v_prizes into v_present_only
-      from yep_members m
-     where not exists (select 1 from yep_results x
-                        where x.round in (1, 2) and not x.replaced and x.member_id = m.id)
-       and exists (select 1 from yep_checkins c where c.member_id = m.id);
-  end if;
-
-  create temporary table yep_tmp_pool on commit drop as
-  select m.id, row_number() over (order by gen_random_uuid()) as rn
+  -- The pool: checked-in (or all) members, minus round 1 winners for round 2.
+  insert into yep_entries (round, member_id)
+  select p_round, m.id
     from yep_members m
-   where (v_source = 'checkin'
-          and exists (select 1 from yep_checkins c where c.round = p_round and c.member_id = m.id))
-      or v_source = 'all'
-      or (v_source = 'stage'
-          and not exists (select 1 from yep_results x
-                           where x.round in (1, 2) and not x.replaced and x.member_id = m.id)
-          and (not v_present_only or exists (select 1 from yep_checkins c where c.member_id = m.id)));
-
-  select count(*) into v_pool from yep_tmp_pool;
+   where (p_source = 'all' or exists (select 1 from yep_checkins c where c.member_id = m.id))
+     and (p_round = 1 or not exists (select 1 from yep_results x
+                                      where x.round = 1 and not x.replaced and x.member_id = m.id));
+  get diagnostics v_pool = row_count;
   if v_pool = 0 then
-    drop table yep_tmp_pool;
     return jsonb_build_object('error', 'EMPTY_POOL');
   end if;
 
-  if v_source = 'stage' then
-    insert into yep_results (round, member_id, prize_id, source, slot)
-    select p_round, pool.id, null, v_source, pool.rn
-      from yep_tmp_pool pool
-     where pool.rn <= v_prizes;
-    get diagnostics v_drawn = row_count;
-    insert into yep_eggs (round, slot, prize_id)
-    select p_round, row_number() over (order by gen_random_uuid()), p.id
-      from yep_prizes p where p.round = p_round;
-  else
-    insert into yep_results (round, member_id, prize_id, source, slot)
-    select p_round, pool.id, pz.id, v_source, pz.rn
-      from (select p.id, row_number() over (order by gen_random_uuid()) as rn
-              from yep_prizes p where p.round = p_round) pz
-      join yep_tmp_pool pool on pool.rn = pz.rn;
-    get diagnostics v_drawn = row_count;
-  end if;
-  drop table yep_tmp_pool;
+  insert into yep_results (round, member_id, prize_id, source, slot)
+  select p_round, pool.member_id, pz.id, p_source, pz.rn
+    from (select p.id, row_number() over (order by gen_random_uuid()) as rn
+            from yep_prizes p where p.round = p_round) pz
+    join (select e.member_id, row_number() over (order by gen_random_uuid()) as rn
+            from yep_entries e where e.round = p_round) pool on pool.rn = pz.rn;
+  get diagnostics v_drawn = row_count;
 
   update yep_rounds set status = 'drawn', updated_at = now() where round = p_round;
   insert into yep_audit (action, detail) values ('draw', jsonb_build_object(
-    'round', p_round, 'source', v_source, 'pool', v_pool, 'prizes', v_prizes,
-    'drawn', v_drawn, 'present_only', v_present_only));
-  return jsonb_build_object('ok', true, 'round', p_round, 'source', v_source,
-    'pool', v_pool, 'prizes', v_prizes, 'drawn', v_drawn, 'present_only', v_present_only);
+    'round', p_round, 'source', p_source, 'pool', v_pool, 'prizes', v_prizes, 'drawn', v_drawn));
+
+  if p_round = 2 then
+    update yep_rounds set status = 'closed' where round = 0 and status = 'checkin';
+    if not exists (select 1 from yep_results where round = 3) then
+      v_stage := yep__draw_stage();
+    end if;
+  end if;
+
+  return jsonb_build_object('ok', true, 'round', p_round, 'source', p_source,
+    'pool', v_pool, 'prizes', v_prizes, 'drawn', v_drawn,
+    'final', coalesce((v_stage ->> 'drawn')::int, 0));
 end $$;
 
--- Reveals one result (round 3 egg smashed on stage) or, with p_result_id null,
--- the next unrevealed result of p_round by slot (backup mode, one by one).
 create or replace function yep_admin_reveal(p_pin text, p_round int, p_result_id bigint) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -573,7 +731,7 @@ begin
     return jsonb_build_object('error', 'BAD_PIN');
   end if;
   if p_round not in (1, 2) then
-    return jsonb_build_object('error', 'BAD_TRANSITION'); -- round 3 uses yep_admin_smash_egg
+    return jsonb_build_object('error', 'BAD_TRANSITION');
   end if;
   if not exists (select 1 from yep_rounds where round = p_round and status in ('drawn', 'done')) then
     return jsonb_build_object('error', 'NOT_DRAWN');
@@ -610,7 +768,6 @@ begin
   if not exists (select 1 from yep_rounds where round = p_round and status in ('drawn', 'done')) then
     return jsonb_build_object('error', 'NOT_DRAWN');
   end if;
-  -- Stagger timestamps by slot so the LED shows them in a stable order.
   update yep_results set revealed_at = now() + (slot * interval '1 millisecond')
    where round = p_round and not replaced and revealed_at is null;
   get diagnostics v_count = row_count;
@@ -618,8 +775,6 @@ begin
   return jsonb_build_object('ok', true, 'count', v_count);
 end $$;
 
--- Round 3: the person on stage smashes egg p_slot and receives the prize hidden in it.
--- p_result_id null means the next person in the stage queue who has no prize yet.
 create or replace function yep_admin_smash_egg(p_pin text, p_result_id bigint, p_slot int) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -657,7 +812,7 @@ begin
     'prize', (select name from yep_prizes where id = v_prize));
 end $$;
 
--- Winner is absent: mark the result as replaced and draw another person for the same prize.
+-- Gives an absent person's place (prize or final-round seat) to someone else from the same pool.
 create or replace function yep_admin_replace(p_pin text, p_result_id bigint) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
@@ -675,26 +830,29 @@ begin
   if v_res.revealed_at is not null then
     return jsonb_build_object('error', 'ALREADY_REVEALED');
   end if;
+  -- Once the next round is drawn, an earlier winner can no longer change.
+  if v_res.round < 3 and exists (select 1 from yep_results where round = v_res.round + 1) then
+    return jsonb_build_object('error', 'NEXT_ROUND_DRAWN');
+  end if;
   perform 1 from yep_rounds where round = v_res.round for update;
 
-  -- Candidates never hold any result (active or replaced) in this round.
-  select m.id into v_new
-    from yep_members m
-   where not exists (select 1 from yep_results x where x.round = v_res.round and x.member_id = m.id)
-     and (
-       (v_res.source = 'checkin'
-        and exists (select 1 from yep_checkins c where c.round = v_res.round and c.member_id = m.id))
-       or v_res.source = 'all'
-       or (v_res.source = 'stage'
-           and not exists (select 1 from yep_results x
-                            where x.round in (1, 2) and not x.replaced and x.member_id = m.id))
-     )
-   order by
-     -- round 3 prefers people who checked in at least once
-     case when v_res.source = 'stage'
-               and exists (select 1 from yep_checkins c where c.member_id = m.id) then 0 else 1 end,
-     gen_random_uuid()
-   limit 1;
+  if v_res.round < 3 then
+    select e.member_id into v_new
+      from yep_entries e
+     where e.round = v_res.round
+       and not exists (select 1 from yep_results x where x.round = v_res.round and x.member_id = e.member_id)
+     order by gen_random_uuid()
+     limit 1;
+  else
+    select e.member_id into v_new
+      from yep_entries e
+     where e.round = 2
+       and not exists (select 1 from yep_results x
+                        where x.round = 2 and not x.replaced and x.member_id = e.member_id)
+       and not exists (select 1 from yep_results x where x.round = 3 and x.member_id = e.member_id)
+     order by gen_random_uuid()
+     limit 1;
+  end if;
   if v_new is null then
     return jsonb_build_object('error', 'EMPTY_POOL');
   end if;
@@ -709,46 +867,53 @@ begin
   return jsonb_build_object('ok', true, 'id', v_new_id);
 end $$;
 
--- Clears check-ins and results of a round (rehearsal). Round 3 must be reset before rounds 1-2
--- because its pool depends on their winners.
+-- Clears a round and every later round (for rehearsals). Round 0 clears all check-ins and
+-- is only allowed before any draw.
 create or replace function yep_admin_reset(p_pin text, p_round int) returns jsonb
 language plpgsql security definer set search_path = public as $$
 begin
   if not yep__pin_ok(p_pin) then
     return jsonb_build_object('error', 'BAD_PIN');
   end if;
-  if p_round not in (1, 2, 3) then
+  if p_round is null or p_round not in (0, 1, 2, 3) then
     return jsonb_build_object('error', 'ROUND_INVALID');
   end if;
-  if p_round in (1, 2) and exists (select 1 from yep_results where round = 3) then
-    return jsonb_build_object('error', 'RESET_ROUND3_FIRST');
+  if p_round = 0 then
+    if exists (select 1 from yep_results) then
+      return jsonb_build_object('error', 'HAS_RESULTS');
+    end if;
+    delete from yep_entries;
+    delete from yep_checkins;
+  else
+    delete from yep_eggs where round >= p_round;
+    delete from yep_results where round >= p_round;
+    delete from yep_entries where round >= p_round;
   end if;
-  delete from yep_eggs where round = p_round;
-  delete from yep_results where round = p_round;
-  delete from yep_checkins where round = p_round;
-  update yep_rounds set status = 'idle', updated_at = now() where round = p_round;
+  update yep_rounds set status = 'idle', updated_at = now() where round >= greatest(p_round, 1);
+  if p_round = 0 then
+    update yep_rounds set status = 'idle', updated_at = now() where round = 0;
+  end if;
   insert into yep_audit (action, detail) values ('reset', jsonb_build_object('round', p_round));
   return jsonb_build_object('ok', true);
 end $$;
 
--- ---------------------------------------------------------------------------
--- Privileges
--- ---------------------------------------------------------------------------
-
 revoke execute on function
-  yep_set_pin(text), yep__pin_ok(text), yep__round_stats(smallint), yep__parse_uuid(text), yep__my(uuid)
+  yep_set_pin(text), yep__pin_ok(text), yep__parse_uuid(text), yep__lobby(), yep__round_stats(smallint),
+  yep__active(), yep__my(uuid), yep__draw_stage(), yep__check_members(jsonb)
   from public, anon, authenticated;
 
 revoke execute on function
-  yep_state(), yep_checkin(int, text), yep_my(text), yep_smash(text),
-  yep_admin_overview(text), yep_admin_import(text, jsonb, jsonb), yep_admin_set_status(text, int, text),
-  yep_admin_draw(text, int, text), yep_admin_reveal(text, int, bigint), yep_admin_reveal_all(text, int),
-  yep_admin_replace(text, bigint), yep_admin_reset(text, int), yep_admin_smash_egg(text, bigint, int)
+  yep_state(), yep_checkin(text), yep_my(text), yep_smash(text, int),
+  yep_admin_overview(text), yep_admin_import(text, jsonb, jsonb), yep_admin_sync_members(text, jsonb),
+  yep_admin_set_status(text, int, text), yep_admin_draw(text, int, text), yep_admin_reveal(text, int, bigint),
+  yep_admin_reveal_all(text, int), yep_admin_replace(text, bigint), yep_admin_reset(text, int),
+  yep_admin_smash_egg(text, bigint, int)
   from public, authenticated;
 
 grant execute on function
-  yep_state(), yep_checkin(int, text), yep_my(text), yep_smash(text),
-  yep_admin_overview(text), yep_admin_import(text, jsonb, jsonb), yep_admin_set_status(text, int, text),
-  yep_admin_draw(text, int, text), yep_admin_reveal(text, int, bigint), yep_admin_reveal_all(text, int),
-  yep_admin_replace(text, bigint), yep_admin_reset(text, int), yep_admin_smash_egg(text, bigint, int)
+  yep_state(), yep_checkin(text), yep_my(text), yep_smash(text, int),
+  yep_admin_overview(text), yep_admin_import(text, jsonb, jsonb), yep_admin_sync_members(text, jsonb),
+  yep_admin_set_status(text, int, text), yep_admin_draw(text, int, text), yep_admin_reveal(text, int, bigint),
+  yep_admin_reveal_all(text, int), yep_admin_replace(text, bigint), yep_admin_reset(text, int),
+  yep_admin_smash_egg(text, bigint, int)
   to anon;

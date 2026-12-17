@@ -1,4 +1,6 @@
-// Phone page: check in with a company email, then smash your own egg when the round is drawn.
+// Phone page: check in once with a company email, then smash your own egg in rounds 1 and 2.
+// A prize winner keeps seeing their prize; the others play on, and after round 2 some are told
+// they reached the final round on stage.
 import confetti from 'canvas-confetti';
 import {
   THREE,
@@ -38,6 +40,7 @@ const els = {
   taps: $('taps'),
   viewResult: $('viewResult'),
   prizeCard: $('prizeCard'),
+  prizeLabel: $('prizeLabel'),
   prizeName: $('prizeName'),
   prizeWho: $('prizeWho'),
   resultNote: $('resultNote'),
@@ -48,8 +51,7 @@ applyI18n();
 
 const POLL_MS = 2000;
 const TAPS_TO_BREAK = 3;
-const keyToken = (round) => `yep.token.${round}`;
-const keyResult = (round) => `yep.result.${round}`;
+const TOKEN_KEY = 'yep.token'; // one check-in for the whole event
 
 // ---------------------------------------------------------------------------
 // 3D egg
@@ -100,15 +102,16 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 
+
 // ---------------------------------------------------------------------------
 // Views
 // ---------------------------------------------------------------------------
 
-const ui = { view: null, round: null };
+const ui = { key: null, view: null };
+const drawn = (status) => status === 'drawn' || status === 'done';
 
-function show(view, round = null) {
+function show(view, title) {
   ui.view = view;
-  ui.round = round;
   els.viewWait.classList.toggle('hidden', view !== 'wait');
   els.viewEmail.classList.toggle('hidden', view !== 'email');
   els.viewJoined.classList.toggle('hidden', view !== 'joined' && view !== 'smash');
@@ -116,82 +119,134 @@ function show(view, round = null) {
   els.eggStage.classList.toggle('hidden', !['email', 'joined', 'smash', 'result'].includes(view));
   els.eggStage.classList.toggle('compact', view === 'email');
   els.notMe.classList.toggle('hidden', view !== 'joined');
-  els.roundTitle.textContent = round ? roundTitle(round) : '';
+  els.roundTitle.textContent = title || '';
+}
+
+// Returns false when the same screen is already shown, so polling does not restart animations.
+function claim(key) {
+  if (ui.key === key) {
+    return false;
+  }
+  ui.key = key;
+  return true;
 }
 
 function showWait(messageKey) {
-  if (ui.view !== 'wait' || els.waitMsg.dataset.key !== messageKey) {
-    els.waitMsg.textContent = t(messageKey);
-    els.waitMsg.dataset.key = messageKey;
+  if (!claim(`wait|${messageKey}`)) {
+    return;
   }
+  els.waitMsg.textContent = t(messageKey);
   show('wait');
 }
 
-function showEmail(round) {
-  if (ui.view === 'email' && ui.round === round) {
+function showEmail() {
+  if (!claim('email')) {
     return;
   }
-  freshEgg(round);
+  freshEgg(1);
   egg.wobble = 0.4;
   els.email.value = store.get('yep.email') || '';
   els.emailError.textContent = '';
   els.joinBtn.disabled = false;
   els.joinBtn.textContent = t('phoneJoin');
-  show('email', round);
+  show('email', t('phoneLobbyTitle'));
 }
 
-function showJoined(round, my) {
-  if (ui.view === 'joined' && ui.round === round) {
+function showJoined(name, messageKey) {
+  if (!claim(`joined|${messageKey}`)) {
     return;
   }
-  freshEgg(round);
+  freshEgg(1);
   egg.wobble = 0.6;
-  els.helloMsg.textContent = t('phoneHello', { name: my.name });
-  els.joinedMsg.textContent = t('phoneWaiting');
+  els.helloMsg.textContent = t('phoneHello', { name });
+  els.joinedMsg.textContent = t(messageKey);
   els.taps.textContent = '';
-  show('joined', round);
+  show('joined', t('phoneLobbyTitle'));
 }
 
 let taps = 0;
 let smashing = false;
 let smashCtx = null;
 
-function showSmash(round, my, token) {
-  if (ui.view === 'smash' && ui.round === round) {
+function showSmash(round, name, token) {
+  if (!claim(`smash|${round}`)) {
     return;
   }
   freshEgg(round);
   egg.wobble = 0.25;
   taps = 0;
   smashing = false;
-  smashCtx = { round, token, name: my.name };
-  els.helloMsg.textContent = t('phoneHello', { name: my.name });
+  smashCtx = { round, token, name };
+  els.helloMsg.textContent = t('phoneHello', { name });
   els.joinedMsg.textContent = t('phoneSmashHint');
   els.taps.textContent = t('phoneTapsLeft', { n: TAPS_TO_BREAK });
-  show('smash', round);
-  if (navigator.vibrate) {
+  show('smash', roundTitle(round));
+  // Browsers only allow vibration after the person has touched the page.
+  if (navigator.vibrate && navigator.userActivation?.hasBeenActive) {
     navigator.vibrate([80, 60, 80]);
   }
 }
 
-function showResult(round, result, animate) {
+// outcome: { kind: 'win' | 'final' | 'lose', round, prize, name, noteKey }
+function showResult(outcome, animate) {
+  if (!claim(`result|${outcome.round}|${outcome.kind}|${outcome.prize || ''}|${outcome.noteKey}`) && !animate) {
+    return;
+  }
+  const happy = outcome.kind !== 'lose';
   if (!animate) {
-    freshEgg(round);
+    freshEgg(outcome.round);
     egg.setCrack(3);
     egg.breakOpen(1, 0.8);
-    if (result.won) {
+    if (happy) {
       chick = createChick();
       chick.scale.setScalar(0.9);
       chick.position.y = 0.3;
       egg.inner.add(chick);
     }
   }
-  els.prizeCard.classList.toggle('hidden', !result.won);
-  els.loseMsg.classList.toggle('hidden', Boolean(result.won));
-  els.prizeName.textContent = result.prize || '';
-  els.prizeWho.textContent = result.name || '';
-  els.resultNote.textContent = result.won ? t('phoneWinNote') : t('phoneLoseNote');
-  show('result', round);
+  els.prizeCard.classList.toggle('hidden', !happy);
+  els.loseMsg.classList.toggle('hidden', happy);
+  els.prizeLabel.textContent = outcome.kind === 'final' ? t('phoneFinalLabel') : t('phoneWin');
+  els.prizeName.textContent = outcome.kind === 'final' ? t('phoneFinalName') : outcome.prize || '';
+  els.prizeWho.textContent = outcome.name || '';
+  els.resultNote.textContent = t(outcome.noteKey);
+  show('result', roundTitle(outcome.round));
+}
+
+// Decides what this player sees, from yep_my.
+function outcomeOf(my) {
+  const [r1, r2] = my.rounds;
+  const base = { name: my.name };
+  if (my.final.prize) {
+    return { ...base, view: 'result', kind: 'win', round: 3, prize: my.final.prize, noteKey: 'phoneWinNote' };
+  }
+  for (const r of [r2, r1]) {
+    if (!r.played || !drawn(r.status)) {
+      continue;
+    }
+    if (!r.smashed) {
+      return { ...base, view: 'smash', round: r.round };
+    }
+    if (r.won) {
+      const noteKey = r.round === 1 && drawn(r2.status) ? 'phoneWonEarlierNote' : 'phoneWinNote';
+      return { ...base, view: 'result', kind: 'win', round: r.round, prize: r.prize, noteKey };
+    }
+    if (r.round === 1) {
+      return { ...base, view: 'result', kind: 'lose', round: 1, noteKey: 'phoneLoseNext' };
+    }
+    if (my.final.in) {
+      return { ...base, view: 'result', kind: 'final', round: 3, noteKey: 'phoneFinalNote' };
+    }
+    return { ...base, view: 'result', kind: 'lose', round: 2, noteKey: 'phoneLoseEnd' };
+  }
+  // Checked in but not part of any drawn round yet.
+  if (drawn(r2.status)) {
+    return { ...base, view: 'wait', messageKey: 'phoneMissed' };
+  }
+  if (drawn(r1.status)) {
+    return { ...base, view: 'joined', messageKey: 'phoneLateJoin' };
+  }
+  return { ...base, view: 'joined', messageKey: 'phoneWaiting' };
 }
 
 // ---------------------------------------------------------------------------
@@ -223,13 +278,13 @@ els.canvas.addEventListener('pointerdown', async () => {
   }
 
   smashing = true;
-  const { round, token, name } = smashCtx;
+  const { round, token } = smashCtx;
   egg.shake = 1;
   els.taps.textContent = t('phoneOpening');
   sfx.playRoll(0.8);
   let my;
   try {
-    [my] = await Promise.all([rpc('yep_smash', { p_token: token }), wait(0.8)]);
+    [my] = await Promise.all([rpc('yep_smash', { p_token: token, p_round: round }), wait(0.8)]);
   } catch (err) {
     egg.shake = 0;
     smashing = false;
@@ -237,12 +292,12 @@ els.canvas.addEventListener('pointerdown', async () => {
     els.taps.textContent = errorText(err instanceof ApiError ? err.code : 'UNKNOWN');
     return;
   }
-  const result = { won: Boolean(my.won), prize: my.prize, name };
-  store.setJson(keyResult(round), result);
+  const outcome = outcomeOf(my);
+  const happy = outcome.view === 'result' && outcome.kind !== 'lose';
 
   sfx.playCrack(1.3);
   egg.breakOpen(1, 0.8);
-  if (result.won) {
+  if (happy) {
     chick = createChick();
     chick.scale.setScalar(0.001);
     chick.position.y = -0.8;
@@ -260,7 +315,10 @@ els.canvas.addEventListener('pointerdown', async () => {
     sfx.playSad();
   }
   await wait(0.6);
-  showResult(round, result, true);
+  if (outcome.view === 'result') {
+    ui.key = null;
+    showResult(outcome, true);
+  }
   smashing = false;
 });
 
@@ -271,7 +329,6 @@ els.canvas.addEventListener('pointerdown', async () => {
 els.emailForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   sfx.unlockAudio();
-  const round = ui.round;
   const email = els.email.value.trim().toLowerCase();
   if (!email) {
     els.emailError.textContent = errorText('EMAIL_NOT_FOUND');
@@ -281,11 +338,11 @@ els.emailForm.addEventListener('submit', async (event) => {
   els.joinBtn.textContent = t('phoneJoining');
   els.emailError.textContent = '';
   try {
-    const res = await rpc('yep_checkin', { p_round: round, p_email: email });
+    const res = await rpc('yep_checkin', { p_email: email });
     store.set('yep.email', email);
-    store.set(keyToken(round), res.token);
-    store.remove(keyResult(round));
-    showJoined(round, res);
+    store.set(TOKEN_KEY, res.token);
+    showJoined(res.name, 'phoneWaiting');
+    tick().catch(() => {});
   } catch (err) {
     els.emailError.textContent = errorText(err instanceof ApiError ? err.code : 'UNKNOWN');
     els.joinBtn.disabled = false;
@@ -294,101 +351,49 @@ els.emailForm.addEventListener('submit', async (event) => {
 });
 
 els.notMe.addEventListener('click', () => {
-  if (ui.round) {
-    store.remove(keyToken(ui.round));
-    store.remove('yep.email');
-    const round = ui.round;
-    ui.view = null;
-    showEmail(round);
-  }
+  store.remove(TOKEN_KEY);
+  store.remove('yep.email');
+  ui.key = null;
+  showEmail();
 });
 
 // ---------------------------------------------------------------------------
 // Polling: decide which view to show
 // ---------------------------------------------------------------------------
 
-async function myFor(round) {
-  const token = store.get(keyToken(round));
-  if (!token) {
-    return null;
-  }
-  try {
-    return { token, my: await rpc('yep_my', { p_token: token }) };
-  } catch (err) {
-    if (err instanceof ApiError && err.code === 'TOKEN_INVALID') {
-      store.remove(keyToken(round));
-      return null;
-    }
-    throw err;
-  }
-}
-
 let failures = 0;
 
 async function tick() {
-  if (smashing || ui.view === 'email') {
-    // Do not pull the form away while someone is typing; it refreshes after submit.
-    if (ui.view === 'email') {
-      await refreshEmailRound();
-    }
+  if (smashing) {
     return;
   }
-  const state = await rpc('yep_state');
-  const rounds = new Map(state.rounds.map((r) => [r.round, r]));
-
-  // 1. A drawn round with an egg still to smash comes first.
-  for (const round of [1, 2]) {
-    const status = rounds.get(round)?.status;
-    if ((status === 'drawn' || status === 'done') && store.get(keyToken(round)) && !store.get(keyResult(round))) {
-      const mine = await myFor(round);
-      if (mine && !mine.my.smashed) {
-        showSmash(round, mine.my, mine.token);
+  const token = store.get(TOKEN_KEY);
+  if (token) {
+    try {
+      const my = await rpc('yep_my', { p_token: token });
+      if (smashing) {
         return;
       }
-      if (mine && mine.my.smashed) {
-        store.setJson(keyResult(round), { won: mine.my.won, prize: mine.my.prize, name: mine.my.name });
+      const outcome = outcomeOf(my);
+      if (outcome.view === 'smash') showSmash(outcome.round, my.name, token);
+      else if (outcome.view === 'result') showResult(outcome, false);
+      else if (outcome.view === 'joined') showJoined(my.name, outcome.messageKey);
+      else showWait(outcome.messageKey);
+      return;
+    } catch (err) {
+      if (!(err instanceof ApiError && err.code === 'TOKEN_INVALID')) {
+        throw err;
       }
+      store.remove(TOKEN_KEY); // the check-in was cleared (rehearsal) or the list changed
     }
   }
-
-  // 2. A round open for check-in.
-  const open = [1, 2].find((round) => rounds.get(round)?.status === 'checkin');
-  if (open) {
-    const mine = await myFor(open);
-    if (mine) {
-      showJoined(open, mine.my);
-    } else {
-      showEmail(open);
-    }
-    return;
-  }
-
-  // 3. Keep showing the latest result of this phone.
-  if (ui.view === 'result') {
-    return;
-  }
-  const active = state.active;
-  const saved = active ? store.getJson(keyResult(active)) : null;
-  if (saved) {
-    showResult(active, saved, false);
-    return;
-  }
-  if (active === 3) {
-    showWait('phoneStage');
-  } else if (active && rounds.get(active)?.status !== 'idle') {
-    showWait('phoneMissed');
+  const state = await rpc('yep_state');
+  if (state.lobby?.status === 'checkin') {
+    showEmail(); // keeps the form as is while someone is typing
+  } else if (state.rounds.some((r) => drawn(r.status))) {
+    showWait('phoneCheckinClosed');
   } else {
     showWait('phoneNotOpen');
-  }
-}
-
-// While the email form is shown, only check that its round is still open.
-async function refreshEmailRound() {
-  const state = await rpc('yep_state');
-  const status = state.rounds.find((r) => r.round === ui.round)?.status;
-  if (status !== 'checkin') {
-    ui.view = null;
-    await tick();
   }
 }
 

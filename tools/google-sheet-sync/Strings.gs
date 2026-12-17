@@ -1,0 +1,21 @@
+// Vietnamese UI strings for Code.gs (localization file).
+var YEP_STRINGS = {
+  menu: 'YEP',
+  menuSync: 'Đồng bộ danh sách lên tool rổ trứng',
+  menuForgetPin: 'Quên mã PIN đã lưu',
+  title: 'Rổ trứng YEP',
+  confirm: 'Đồng bộ {n} email ở tab đầu tiên lên tool rổ trứng?\n\nEmail mới sẽ được thêm, tên được cập nhật, email không còn trong Sheet sẽ bị xoá khỏi tool.',
+  noRows: 'Không thấy dòng nào có email ở cột B của tab đầu tiên.',
+  emptyNames: 'Các dòng sau có email nhưng thiếu tên ở cột A: {rows}. Hãy bổ sung rồi đồng bộ lại.',
+  pinTitle: 'Mã PIN điều khiển',
+  pinPrompt: 'Nhập mã PIN của trang điều khiển. Mã chỉ lưu riêng cho tài khoản Google của bạn.',
+  pinForgotten: 'Đã xoá mã PIN đã lưu. Lần đồng bộ sau sẽ hỏi lại.',
+  done: 'Đã đồng bộ xong. Tool hiện có {total} người.\nThêm mới: {added} · Cập nhật tên: {updated} · Đã xoá: {removed}',
+  err_BAD_PIN: 'Sai mã PIN. Mã đã lưu đã được xoá, hãy đồng bộ lại và nhập đúng mã.',
+  err_INVALID_MEMBERS: 'Dòng có email không hợp lệ trong Sheet: {detail}',
+  err_DUPLICATE_EMAILS: 'Email bị trùng trong Sheet: {detail}',
+  err_MEMBER_HAS_RESULT: 'Không xoá được người đã trúng hoặc đã vào vòng cuối: {detail}. Giữ họ trong Sheet rồi đồng bộ lại.',
+  err_HTTP: 'Máy chủ trả lỗi {detail}. Thử lại sau ít phút.',
+  err_NETWORK: 'Không kết nối được máy chủ. Thử lại sau ít phút.',
+  err_UNKNOWN: 'Có lỗi xảy ra: {detail}',
+};

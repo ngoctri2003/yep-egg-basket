@@ -1,6 +1,6 @@
 # Rổ trứng may mắn · YEP 2026
 
-Tool quay thưởng cho phần trao quà YEP 2026: rổ trứng 3D trên màn hình LED, member đập trứng trên điện thoại (lượt 1, 2) và lên sân khấu đập trứng (lượt 3).
+Tool quay thưởng cho phần trao quà YEP 2026: rổ trứng 3D trên màn hình LED, mọi người check-in một lần, đập trứng trên điện thoại ở lượt 1 và 2, người vào vòng cuối lên sân khấu đập trứng.
 
 | Trang | Đường dẫn | Ai dùng |
 | --- | --- | --- |
@@ -10,31 +10,41 @@ Tool quay thưởng cho phần trao quà YEP 2026: rổ trứng 3D trên màn h�
 
 ## Luật quay
 
-- **Lượt 1 (quà remote), lượt 2 (quà ăn uống):** người điều khiển mở check-in, LED hiện QR. Member quét mã, nhập email công ty. Khi đóng rổ, máy chủ bốc ngẫu nhiên người trúng trong số người đã check-in lượt đó và ghép ngẫu nhiên với quà. Mỗi người tự đập trứng trên điện thoại; ai trúng thì LED cho trứng nở và hiện tên + quà. Một người có thể trúng ở cả lượt 1 và lượt 2.
-- **Lượt 3 (nghỉ ngơi thư giãn):** bốc 8 người từ những người **chưa trúng** ở lượt 1–2, ưu tiên người đã check-in ít nhất một lần (đang có mặt). Nếu số người có mặt chưa trúng ít hơn số quà thì lấy từ toàn bộ danh sách chưa trúng. Cùng lúc, máy chủ giấu ngẫu nhiên 8 món quà vào 8 quả trứng đánh số; người điều khiển cũng không biết quả nào chứa quà gì. LED hiện danh sách quà, thứ tự người lên sân khấu và 8 quả trứng. Từng người lên chọn một quả: bấm vào quả đó trên LED (mở khoá LED bằng phím `P` và PIN), hoặc người điều khiển chọn số quả trên trang điều khiển rồi bấm "Đập trứng". Quà trong quả nào thì người đó nhận quà đó.
-- **Người trúng vắng mặt:** nút "Vắng: bốc người khác" bốc người thay thế (lượt 1–2: cho đúng món quà đó, khi quà chưa lộ; lượt 3: giữ chỗ trong thứ tự lên sân khấu, khi người đó chưa đập trứng).
-- **Dự phòng không cần điện thoại:** nút "Dự phòng: bốc không cần điện thoại" bốc từ toàn bộ danh sách, rồi "Nở 1 trứng" / "Nở tất cả" để LED hiện từng người.
+- **Check-in một lần:** người điều khiển bấm "Mở check-in", LED hiện QR. Mọi người quét mã, nhập email công ty một lần cho cả sự kiện. Check-in vẫn mở cho người đến muộn trong lượt 1 (họ chơi từ lượt 2) và tự đóng khi bắt đầu lượt 2.
+- **Lượt 1 (quà remote):** bấm "Bắt đầu lượt 1". Máy chủ bốc ngẫu nhiên 15 người trúng trong số người đã check-in và ghép ngẫu nhiên với quà. Mọi người đập trứng trên điện thoại: người trúng thấy món quà, người còn lại thấy "Chúc bạn may mắn lần sau". Người trúng hiện dần lên LED khi họ đập trứng.
+- **Lượt 2 (quà ăn uống):** bấm "Bắt đầu lượt 2". Chỉ người chưa trúng lượt 1 được chơi; người đã trúng chỉ thấy lại món quà của mình. Máy chủ bốc 15 người trúng, đồng thời bốc danh sách vòng cuối (tối đa 8 người, bằng số quà vòng cuối) trong số người không trúng lượt 2. Sau khi đập trứng, người vào vòng cuối thấy "Chúc mừng bạn đã vào vòng cuối cùng". Nếu còn nhiều hơn 8 người, 8 người được bốc ngẫu nhiên, số còn lại thấy "Chúc bạn may mắn lần sau"; nếu ít hơn 8 người, ai còn lại cũng vào vòng cuối và quả trứng thừa không ai đập.
+- **Vòng cuối (nghỉ ngơi thư giãn):** quà được giấu ngẫu nhiên trong 8 quả trứng đánh số; người điều khiển cũng không biết quả nào chứa quà gì. Bấm "Mở vòng cuối lên LED": LED hiện danh sách quà, thứ tự lên sân khấu và 8 quả trứng. Từng người lên chọn một quả: bấm vào quả đó trên LED (mở khoá LED bằng phím `P` và PIN), hoặc người điều khiển chọn số quả trên trang điều khiển rồi bấm "Đập trứng". Quà trong quả nào thì người đó nhận quà đó, và điện thoại của họ cũng hiện món quà.
+- **Người vắng mặt:** nút "Vắng: bốc người khác" bốc người thay thế. Lượt 1–2: cho đúng món quà đó, khi quà chưa lộ và lượt sau chưa bốc. Vòng cuối: giữ chỗ trong thứ tự lên sân khấu, chọn trong số người không trúng lượt 2 và chưa vào vòng cuối.
+- **Dự phòng không cần điện thoại:** nút "Dự phòng: bốc không cần điện thoại" bốc từ toàn bộ danh sách (lượt 2 bỏ người đã trúng lượt 1), rồi "Nở 1 trứng" / "Nở tất cả" để LED hiện từng người.
 - **Mất mạng hoàn toàn:** bật "Chế độ offline" ở trang điều khiển. Bốc thăm chạy trên laptop bằng danh sách đã lưu từ lần mở trang gần nhất, LED phải mở **cùng trình duyệt trên cùng laptop**. Kết quả offline chỉ có trong file CSV.
 
-Mọi lần bốc đều chạy trên máy chủ (hàm SQL), điện thoại chỉ hiển thị kết quả, nên không ai can thiệp được từ máy mình. Quà chỉ trả về điện thoại sau khi đập trứng.
+Mọi lần bốc đều chạy trên máy chủ (hàm SQL), điện thoại chỉ hiển thị kết quả, nên không ai can thiệp được từ máy mình. Quà và chỗ ở vòng cuối chỉ trả về điện thoại sau khi đập trứng.
 
 ## Dữ liệu
 
-Trong trang điều khiển, mục **Dữ liệu**, dán vùng đã copy từ Google Sheet (có dòng tiêu đề):
+### Danh sách người tham gia: nút đồng bộ trong Google Sheet
 
-- Member: cột `email`, `name`, `team` (team không bắt buộc)
-- Quà: cột `round` (1, 2 hoặc 3), `name`, `note`
+Cài một lần (khoảng 3 phút):
 
-Nếu Sheet đang có tiêu đề tiếng Việt, sửa dòng tiêu đề khi dán. Nạp lại dữ liệu chỉ được khi chưa có kết quả nào (xoá kết quả các lượt trước).
+1. Mở Google Sheet danh sách (tab đầu tiên: cột A họ tên, cột B email công ty, cột C team nếu có; dòng tiêu đề không bắt buộc).
+2. Menu **Tiện ích mở rộng → Apps Script**. Xoá nội dung có sẵn, dán `tools/google-sheet-sync/Code.gs` vào file `Code.gs`.
+3. Bấm **+ → Tập lệnh**, đặt tên `Strings`, dán `tools/google-sheet-sync/Strings.gs`. Bấm Lưu.
+4. Tải lại Sheet. Menu **YEP** xuất hiện. Lần đầu bấm **YEP → Đồng bộ danh sách lên tool rổ trứng**, Google hỏi quyền (đọc Sheet, gọi máy chủ ngoài): chấp nhận. Nhập mã PIN điều khiển một lần; mã chỉ lưu riêng cho tài khoản Google của bạn.
 
-Không publish Google Sheet ra web để tool đọc trực tiếp: danh sách có email nhân viên.
+Mỗi lần sửa Sheet, bấm lại **YEP → Đồng bộ danh sách lên tool rổ trứng**. Email mới được thêm, tên được cập nhật, email bị xoá khỏi Sheet bị xoá khỏi tool; ai đã check-in vẫn giữ check-in. Người đã trúng hoặc đã vào vòng cuối không xoá được. Đồng bộ được cả trong lúc sự kiện đang diễn ra.
+
+Sheet vẫn để riêng tư. Không publish Google Sheet ra web: danh sách có email nhân viên.
+
+### Danh sách quà
+
+Trong trang điều khiển, mục **Dữ liệu**, dán vùng đã copy từ Google Sheet có dòng tiêu đề `round` (1, 2 hoặc 3), `name`, `note`. Ô member ở đó cũng nhận dán (cột `email`, `name`, `team`) nhưng thay toàn bộ danh sách và xoá check-in. Nạp lại dữ liệu chỉ được khi chưa có kết quả nào.
 
 ## Triển khai
 
 ### 1. Supabase
 
 1. Tạo project (hoặc dùng project có sẵn).
-2. SQL Editor → chạy toàn bộ `supabase/schema.sql`.
+2. SQL Editor → chạy toàn bộ `supabase/schema.sql`. Database đã cài bản check-in theo từng lượt (bản đầu, 17/12) thì chạy `supabase/upgrade-2026-12-17-single-checkin.sql` trước: file này xoá toàn bộ danh sách và kết quả, giữ mã PIN.
 3. Đặt PIN người điều khiển (ít nhất 10 ký tự), cũng trong SQL Editor:
 
    ```sql
@@ -56,7 +66,7 @@ Khoá anon là khoá công khai theo thiết kế của Supabase. Mọi bảng b
 
 ### 3. Trước đêm Gala
 
-- Mở `/admin`, nạp danh sách thật, chạy thử 3 lượt, rồi bấm "Xoá kết quả lượt (tập dượt)" theo thứ tự lượt 3 → 2 → 1.
+- Đồng bộ danh sách thật từ Google Sheet, nạp danh sách quà, chạy thử 3 lượt, rồi bấm "Xoá kết quả từ lượt này (tập dượt)" ở lượt 1 (xoá luôn lượt 2 và vòng cuối) và "Xoá toàn bộ check-in (tập dượt)".
 - Trên laptop nối LED: mở `/admin` một lần khi có mạng (để lưu danh sách dự phòng offline), mở `/screen`, bấm vào màn hình một lần để bật âm thanh, F11 toàn màn hình.
 - Kiểm tra QR bằng vài điện thoại thật qua mạng 4G và Wi-Fi hội trường.
 
@@ -85,12 +95,13 @@ public/            trang tĩnh (deploy lên Vercel)
 supabase/schema.sql  bảng, RLS, hàm RPC
 dev/               dev server, test, kịch bản e2e, dữ liệu mẫu
 scripts/           copy thư viện vào public/vendor, sinh public/config.js
+tools/google-sheet-sync/  Apps Script cho nút đồng bộ danh sách trong Google Sheet
 ```
 
 Ngôn ngữ: mã nguồn viết bằng tiếng Anh; toàn bộ chữ hiển thị tiếng Việt nằm trong `public/assets/i18n.vi.js` (file bản địa hoá, ngoại lệ hợp lệ theo chuẩn code của công ty).
 
 ## Giới hạn đã biết
 
-- Ai biết email đồng nghiệp đều có thể check-in hộ (đã chặn trùng: mỗi email một lượt check-in). Muốn chặn hẳn cần mã xác thực gửi email, tốn thời gian hơn.
+- Ai biết email đồng nghiệp đều có thể check-in hộ (đã chặn trùng: mỗi email một check-in). Muốn chặn hẳn cần mã xác thực gửi email, tốn thời gian hơn.
 - Trang check-in trả về tên khi email đúng, nên có thể dò email nào có trong danh sách. Chỉ để lộ URL trong lúc diễn ra sự kiện.
 - Chế độ offline không đồng bộ ngược lên máy chủ.

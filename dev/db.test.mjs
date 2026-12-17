@@ -9,6 +9,7 @@ import { createMemoryBackend } from '../preview/memory-backend.js';
 const BACKEND = process.env.YEP_TEST_BACKEND || 'pglite';
 const PIN = 'test-pin-123456';
 const SAMPLE = JSON.parse(await readFile(new URL('./sample-data.json', import.meta.url), 'utf8'));
+const email = (i) => `member${String(i).padStart(2, '0')}@example.com`;
 
 async function setup() {
   if (BACKEND === 'memory') {
@@ -17,22 +18,32 @@ async function setup() {
   return createDb({ pin: PIN, seed: true });
 }
 
-async function checkinMany(rpc, round, from, to) {
+async function checkinMany(rpc, from, to) {
   const tokens = [];
   for (let i = from; i <= to; i++) {
-    const email = `member${String(i).padStart(2, '0')}@example.com`;
-    const res = await rpc('yep_checkin', { p_round: round, p_email: email });
-    assert.ok(res.token, `check-in failed for ${email}: ${JSON.stringify(res)}`);
+    const res = await rpc('yep_checkin', { p_email: email(i) });
+    assert.ok(res.token, `check-in failed for ${email(i)}: ${JSON.stringify(res)}`);
     tokens.push(res.token);
   }
   return tokens;
 }
 
+// Opens check-in, checks in members 1..n and draws rounds 1 and 2 from the phones.
+async function playRounds(rpc, n) {
+  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 0, p_status: 'checkin' });
+  const tokens = await checkinMany(rpc, 1, n);
+  const r1 = await rpc('yep_admin_draw', { p_pin: PIN, p_round: 1, p_source: 'checkin' });
+  const r2 = await rpc('yep_admin_draw', { p_pin: PIN, p_round: 2, p_source: 'checkin' });
+  return { tokens, r1, r2 };
+}
+
 test('anon cannot read tables directly', { skip: BACKEND === 'memory' }, async () => {
   const { db } = await setup();
   await assert.rejects(db.query('select * from yep_members'), /permission denied/);
+  await assert.rejects(db.query('select * from yep_entries'), /permission denied/);
   await assert.rejects(db.query('select * from yep_config'), /permission denied/);
   await assert.rejects(db.query("select yep_set_pin('aaaaaaaaaaaa')"), /permission denied/);
+  await assert.rejects(db.query('select yep__draw_stage()'), /permission denied/);
 });
 
 test('admin functions reject a wrong PIN', async () => {
@@ -41,151 +52,209 @@ test('admin functions reject a wrong PIN', async () => {
   assert.deepEqual(await rpc('yep_admin_draw', { p_pin: 'wrong', p_round: 1, p_source: 'all' }), {
     error: 'BAD_PIN',
   });
+  assert.deepEqual(await rpc('yep_admin_sync_members', { p_pin: 'wrong', p_members: [] }), { error: 'BAD_PIN' });
 });
 
-test('public state never exposes emails, and egg contents stay hidden', async () => {
+test('one check-in for the whole event', async () => {
   const { rpc } = await setup();
-  await rpc('yep_admin_draw', { p_pin: PIN, p_round: 3, p_source: 'stage' });
-  const state = await rpc('yep_state');
-  assert.doesNotMatch(JSON.stringify(state), /@example\.com/);
-  assert.equal(state.results.length, 8);
-  assert.ok(state.results.every((r) => r.prize === null), 'nobody has a prize before smashing');
-  assert.equal(state.eggs.length, 8);
-  assert.ok(state.eggs.every((e) => !e.smashed && e.prize === null && e.name === null));
-  assert.equal(state.stage_prizes.length, 8);
-  assert.ok(state.stage_prizes.every((p) => p.taken === false));
-  const overview = await rpc('yep_admin_overview', { p_pin: PIN });
-  assert.ok(overview.eggs.every((e) => !('prize' in e)), 'operator does not see egg contents either');
-});
-
-test('check-in validates round state and email', async () => {
-  const { rpc } = await setup();
-  assert.deepEqual(await rpc('yep_checkin', { p_round: 1, p_email: 'member01@example.com' }), {
-    error: 'ROUND_NOT_OPEN',
-  });
-  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 1, p_status: 'checkin' });
-  assert.deepEqual(await rpc('yep_checkin', { p_round: 1, p_email: 'nobody@example.com' }), {
-    error: 'EMAIL_NOT_FOUND',
-  });
-  const a = await rpc('yep_checkin', { p_round: 1, p_email: '  MEMBER01@example.com ' });
-  const b = await rpc('yep_checkin', { p_round: 1, p_email: 'member01@example.com' });
+  assert.deepEqual(await rpc('yep_checkin', { p_email: email(1) }), { error: 'CHECKIN_CLOSED' });
+  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 0, p_status: 'checkin' });
+  assert.deepEqual(await rpc('yep_checkin', { p_email: 'nobody@example.com' }), { error: 'EMAIL_NOT_FOUND' });
+  const a = await rpc('yep_checkin', { p_email: `  ${email(1).toUpperCase()} ` });
+  const b = await rpc('yep_checkin', { p_email: email(1) });
   assert.equal(a.token, b.token, 'same email keeps the same token');
-  assert.deepEqual(await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 2, p_status: 'checkin' }), {
-    error: 'OTHER_ROUND_OPEN',
-  });
+  let state = await rpc('yep_state');
+  assert.equal(state.active, 0, 'LED shows check-in');
+  assert.equal(state.lobby.status, 'checkin');
+  assert.equal(state.lobby.checkins, 1);
+
+  const my = await rpc('yep_my', { p_token: a.token });
+  assert.equal(my.lobby, 'checkin');
+  assert.deepEqual(
+    my.rounds.map((r) => [r.round, r.played, r.smashed, r.won]),
+    [
+      [1, false, false, null],
+      [2, false, false, null],
+    ],
+  );
+
+  // Pause and reopen.
+  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 0, p_status: 'closed' });
+  assert.deepEqual(await rpc('yep_checkin', { p_email: email(2) }), { error: 'CHECKIN_CLOSED' });
+  state = await rpc('yep_state');
+  assert.equal(state.active, null, 'closed check-in is not shown on the LED');
+  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 0, p_status: 'checkin' });
+  assert.ok((await rpc('yep_checkin', { p_email: email(2) })).token);
 });
 
-test('round 1 phone flow: draw from check-ins, prize hidden until smash', async () => {
+test('38 people: 15 win round 1, the other 23 play round 2, 15 win, the last 8 reach the final', async () => {
   const { rpc } = await setup();
-  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 1, p_status: 'checkin' });
-  const tokens = await checkinMany(rpc, 1, 1, 40);
+  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 0, p_status: 'checkin' });
+  const tokens = await checkinMany(rpc, 1, 38);
 
-  const before = await rpc('yep_my', { p_token: tokens[0] });
-  assert.equal(before.status, 'checkin');
-  assert.equal(before.won, null);
-
-  const draw = await rpc('yep_admin_draw', { p_pin: PIN, p_round: 1, p_source: 'checkin' });
-  assert.equal(draw.drawn, 15);
-  assert.equal(draw.pool, 40);
+  assert.deepEqual(await rpc('yep_admin_draw', { p_pin: PIN, p_round: 2, p_source: 'checkin' }), {
+    error: 'PREVIOUS_ROUND_FIRST',
+  });
+  const r1 = await rpc('yep_admin_draw', { p_pin: PIN, p_round: 1, p_source: 'checkin' });
+  assert.equal(r1.pool, 38);
+  assert.equal(r1.drawn, 15);
   assert.deepEqual(await rpc('yep_admin_draw', { p_pin: PIN, p_round: 1, p_source: 'checkin' }), {
     error: 'ALREADY_DRAWN',
   });
-  assert.deepEqual(await rpc('yep_checkin', { p_round: 1, p_email: 'member50@example.com' }), {
-    error: 'ROUND_NOT_OPEN',
-  });
-
-  const overview = await rpc('yep_admin_overview', { p_pin: PIN });
-  const r1 = overview.results.filter((r) => r.round === 1);
-  assert.equal(new Set(r1.map((r) => r.member_id)).size, 15, 'no member wins twice in a round');
-  assert.equal(new Set(r1.map((r) => r.prize_id)).size, 15, 'each prize given once');
-  const checkedIn = new Set(Array.from({ length: 40 }, (_, i) => `member${String(i + 1).padStart(2, '0')}@example.com`));
-  assert.ok(r1.every((r) => checkedIn.has(r.email)), 'winners come from check-ins only');
-
-  // Nothing revealed on the LED yet.
   let state = await rpc('yep_state');
-  assert.equal(state.results.filter((r) => r.round === 1).length, 0);
+  assert.equal(state.active, 1);
+  assert.equal(state.results.length, 0, 'nothing revealed before smashing');
 
-  // Every phone smashes: winners get a prize, others get won=false.
-  let winners = 0;
-  for (const token of tokens) {
-    const my = await rpc('yep_smash', { p_token: token });
-    assert.equal(my.smashed, true);
-    if (my.won) {
-      winners += 1;
-      assert.ok(my.prize);
+  // Every phone smashes round 1.
+  const r1Winners = new Set();
+  for (const [i, token] of tokens.entries()) {
+    const before = await rpc('yep_my', { p_token: token });
+    assert.equal(before.rounds[0].played, true);
+    assert.equal(before.rounds[0].won, null, 'result hidden until smash');
+    const my = await rpc('yep_smash', { p_token: token, p_round: 1 });
+    assert.equal(my.rounds[0].smashed, true);
+    if (my.rounds[0].won) {
+      assert.ok(my.rounds[0].prize);
+      r1Winners.add(i);
     } else {
-      assert.equal(my.won, false);
-      assert.equal(my.prize, null);
+      assert.equal(my.rounds[0].won, false);
+      assert.equal(my.rounds[0].prize, null);
     }
   }
-  assert.equal(winners, 15);
+  assert.equal(r1Winners.size, 15);
   state = await rpc('yep_state');
   assert.equal(state.results.filter((r) => r.round === 1 && r.prize).length, 15);
+
+  // Round 2: only the 23 without a prize play; check-in closes; the final queue is drawn.
+  const r2 = await rpc('yep_admin_draw', { p_pin: PIN, p_round: 2, p_source: 'checkin' });
+  assert.equal(r2.pool, 23);
+  assert.equal(r2.drawn, 15);
+  assert.equal(r2.final, 8);
+  state = await rpc('yep_state');
+  assert.equal(state.lobby.status, 'closed');
+  assert.equal(state.active, 2);
+  assert.equal(state.results.filter((r) => r.round === 3).length, 0, 'final queue stays hidden until opened');
+  assert.equal(state.eggs.length, 0);
+  assert.deepEqual(await rpc('yep_checkin', { p_email: email(60) }), { error: 'CHECKIN_CLOSED' });
+
+  let finalists = 0;
+  for (const [i, token] of tokens.entries()) {
+    if (r1Winners.has(i)) {
+      assert.deepEqual(await rpc('yep_smash', { p_token: token, p_round: 2 }), { error: 'NOT_PLAYING' });
+      const my = await rpc('yep_my', { p_token: token });
+      assert.equal(my.rounds[1].played, false);
+      assert.ok(my.rounds[0].prize, 'round 1 winners keep seeing their prize');
+      continue;
+    }
+    const before = await rpc('yep_my', { p_token: token });
+    assert.equal(before.final.in, null, 'final seat hidden until the round 2 egg is smashed');
+    const my = await rpc('yep_smash', { p_token: token, p_round: 2 });
+    if (my.rounds[1].won) {
+      assert.equal(my.final.in, false);
+    } else {
+      assert.equal(my.final.in, true, 'with 38 people every round 2 loser reaches the final');
+      assert.equal(my.final.prize, null);
+      finalists += 1;
+    }
+  }
+  assert.equal(finalists, 8);
+
+  // The operator opens the final on the LED.
+  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 3, p_status: 'drawn' });
+  state = await rpc('yep_state');
+  assert.equal(state.active, 3);
+  assert.equal(state.results.filter((r) => r.round === 3).length, 8);
+  assert.equal(state.eggs.length, 8);
+  assert.doesNotMatch(JSON.stringify(state), /@example\.com/, 'public state never exposes emails');
+
+  const overview = await rpc('yep_admin_overview', { p_pin: PIN });
+  const byRound = (n) => overview.results.filter((r) => r.round === n && !r.replaced);
+  const all = [...byRound(1), ...byRound(2), ...byRound(3)].map((r) => r.member_id);
+  assert.equal(new Set(all).size, 38, 'nobody appears twice across the three rounds');
+  assert.ok(overview.eggs.every((e) => !('prize' in e)), 'operator does not see egg contents either');
+});
+
+test('more than 8 left after round 2: 8 go to the final, the rest get better luck next time', async () => {
+  const { rpc } = await setup();
+  const { tokens, r2 } = await playRounds(rpc, 45);
+  assert.equal(r2.pool, 30);
+  assert.equal(r2.final, 8);
+  let inFinal = 0;
+  let out = 0;
+  for (const token of tokens) {
+    const my = await rpc('yep_my', { p_token: token });
+    if (!my.rounds[1].played) {
+      continue;
+    }
+    const after = await rpc('yep_smash', { p_token: token, p_round: 2 });
+    if (after.rounds[1].won) {
+      continue;
+    }
+    if (after.final.in) inFinal += 1;
+    else out += 1;
+  }
+  assert.equal(inFinal, 8);
+  assert.equal(out, 7);
+});
+
+test('fewer people than prizes: everyone left plays, extra eggs stay unclaimed', async () => {
+  const { rpc } = await setup();
+  const { r1, r2 } = await playRounds(rpc, 35);
+  assert.equal(r1.drawn, 15);
+  assert.equal(r2.pool, 20);
+  assert.equal(r2.drawn, 15);
+  assert.equal(r2.final, 5);
+  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 3, p_status: 'drawn' });
+  const state = await rpc('yep_state');
+  assert.equal(state.results.filter((r) => r.round === 3).length, 5);
+  assert.equal(state.eggs.length, 8);
+});
+
+test('a late check-in during round 1 plays round 2', async () => {
+  const { rpc } = await setup();
+  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 0, p_status: 'checkin' });
+  await checkinMany(rpc, 1, 20);
+  await rpc('yep_admin_draw', { p_pin: PIN, p_round: 1, p_source: 'checkin' });
+  const late = await rpc('yep_checkin', { p_email: email(50) });
+  assert.ok(late.token, 'check-in stays open until round 2 is drawn');
+  let my = await rpc('yep_my', { p_token: late.token });
+  assert.equal(my.rounds[0].played, false);
+  assert.deepEqual(await rpc('yep_smash', { p_token: late.token, p_round: 1 }), { error: 'NOT_PLAYING' });
+  await rpc('yep_admin_draw', { p_pin: PIN, p_round: 2, p_source: 'checkin' });
+  my = await rpc('yep_my', { p_token: late.token });
+  assert.equal(my.rounds[1].played, true);
 });
 
 test('backup mode draws from all members without phones', async () => {
   const { rpc } = await setup();
-  const draw = await rpc('yep_admin_draw', { p_pin: PIN, p_round: 2, p_source: 'all' });
-  assert.equal(draw.drawn, 15);
-  assert.equal(draw.pool, 70);
-  const next = await rpc('yep_admin_reveal', { p_pin: PIN, p_round: 2, p_result_id: null });
+  const r1 = await rpc('yep_admin_draw', { p_pin: PIN, p_round: 1, p_source: 'all' });
+  assert.equal(r1.pool, 70);
+  const next = await rpc('yep_admin_reveal', { p_pin: PIN, p_round: 1, p_result_id: null });
   assert.ok(next.id);
   let state = await rpc('yep_state');
-  assert.equal(state.results.filter((r) => r.round === 2).length, 1);
-  const all = await rpc('yep_admin_reveal_all', { p_pin: PIN, p_round: 2 });
+  assert.equal(state.results.filter((r) => r.round === 1).length, 1);
+  const all = await rpc('yep_admin_reveal_all', { p_pin: PIN, p_round: 1 });
   assert.equal(all.count, 14);
+  const r2 = await rpc('yep_admin_draw', { p_pin: PIN, p_round: 2, p_source: 'all' });
+  assert.equal(r2.pool, 55, 'round 1 winners are left out of round 2');
+  assert.equal(r2.final, 8);
   state = await rpc('yep_state');
-  assert.equal(state.results.filter((r) => r.round === 2).length, 15);
+  assert.equal(state.results.filter((r) => r.round === 1).length, 15);
 });
 
-test('members may win in both round 1 and round 2', async () => {
+test('final round: whoever smashes an egg gets the prize hidden in it', async () => {
   const { rpc } = await setup();
-  // Only 15 people check in to both rounds, so every one of them must win twice.
-  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 1, p_status: 'checkin' });
-  await checkinMany(rpc, 1, 1, 15);
-  await rpc('yep_admin_draw', { p_pin: PIN, p_round: 1, p_source: 'checkin' });
-  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 2, p_status: 'checkin' });
-  await checkinMany(rpc, 2, 1, 15);
-  const draw = await rpc('yep_admin_draw', { p_pin: PIN, p_round: 2, p_source: 'checkin' });
-  assert.equal(draw.drawn, 15);
-});
-
-test('round 3 draws only people without a prize in rounds 1-2, preferring those present', async () => {
-  const { rpc } = await setup();
-  // 40 people present and at most 30 earlier winners leaves at least 10 present non-winners.
-  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 1, p_status: 'checkin' });
-  await checkinMany(rpc, 1, 1, 40);
-  await rpc('yep_admin_draw', { p_pin: PIN, p_round: 1, p_source: 'checkin' });
-  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 2, p_status: 'checkin' });
-  await checkinMany(rpc, 2, 1, 40);
-  await rpc('yep_admin_draw', { p_pin: PIN, p_round: 2, p_source: 'checkin' });
-
-  const draw = await rpc('yep_admin_draw', { p_pin: PIN, p_round: 3, p_source: 'stage' });
-  assert.equal(draw.drawn, 8);
-  assert.equal(draw.present_only, true);
-
-  const overview = await rpc('yep_admin_overview', { p_pin: PIN });
-  const earlier = new Set(overview.results.filter((r) => r.round < 3).map((r) => r.member_id));
-  const r3 = overview.results.filter((r) => r.round === 3);
-  assert.ok(r3.every((r) => !earlier.has(r.member_id)), 'round 3 excludes earlier winners');
-  const present = new Set(Array.from({ length: 40 }, (_, i) => `member${String(i + 1).padStart(2, '0')}@example.com`));
-  assert.ok(r3.every((r) => present.has(r.email)), 'round 3 prefers people who checked in');
-  assert.deepEqual(
-    r3.map((r) => r.slot).sort((a, b) => a - b),
-    [1, 2, 3, 4, 5, 6, 7, 8],
-  );
-});
-
-test('round 3: whoever smashes an egg gets the prize hidden in it', async () => {
-  const { rpc } = await setup();
-  await rpc('yep_admin_draw', { p_pin: PIN, p_round: 3, p_source: 'stage' });
+  await playRounds(rpc, 38);
+  assert.deepEqual(await rpc('yep_admin_smash_egg', { p_pin: PIN, p_result_id: null, p_slot: 1 }), {
+    error: 'NOT_DRAWN',
+  });
+  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 3, p_status: 'drawn' });
   assert.deepEqual(await rpc('yep_admin_reveal', { p_pin: PIN, p_round: 3, p_result_id: null }), {
     error: 'BAD_TRANSITION',
   });
   let overview = await rpc('yep_admin_overview', { p_pin: PIN });
   const queue = overview.results.filter((r) => r.round === 3).sort((a, b) => a.slot - b.slot);
 
-  // First in the queue smashes egg 5.
   const first = await rpc('yep_admin_smash_egg', { p_pin: PIN, p_result_id: null, p_slot: 5 });
   assert.equal(first.id, queue[0].id);
   assert.ok(first.prize);
@@ -196,21 +265,15 @@ test('round 3: whoever smashes an egg gets the prize hidden in it', async () => 
   assert.equal(egg5.name, queue[0].name);
   assert.ok(state.eggs.filter((e) => e.slot !== 5).every((e) => e.prize === null), 'other eggs stay hidden');
   assert.equal(state.stage_prizes.filter((p) => p.taken).length, 1);
-  assert.equal(state.results.find((r) => r.id === queue[0].id).prize, first.prize);
 
-  // The same egg cannot be smashed twice, and a person cannot smash a second egg.
   assert.deepEqual(await rpc('yep_admin_smash_egg', { p_pin: PIN, p_result_id: null, p_slot: 5 }), {
     error: 'EGG_TAKEN',
   });
   assert.deepEqual(await rpc('yep_admin_smash_egg', { p_pin: PIN, p_result_id: queue[0].id, p_slot: 1 }), {
     error: 'RESULT_INVALID',
   });
-
-  // A chosen person (not the next in line) can also smash.
   const pick = await rpc('yep_admin_smash_egg', { p_pin: PIN, p_result_id: queue[3].id, p_slot: 2 });
   assert.equal(pick.id, queue[3].id);
-
-  // Everyone else smashes the remaining eggs: every prize goes to exactly one person.
   for (const slot of [1, 3, 4, 6, 7, 8]) {
     const res = await rpc('yep_admin_smash_egg', { p_pin: PIN, p_result_id: null, p_slot: slot });
     assert.ok(res.id, JSON.stringify(res));
@@ -219,33 +282,54 @@ test('round 3: whoever smashes an egg gets the prize hidden in it', async () => 
   const won = overview.results.filter((r) => r.round === 3 && !r.replaced);
   const prizes3 = overview.prizes.filter((p) => p.round === 3).map((p) => p.id).sort((a, b) => a - b);
   assert.deepEqual(won.map((r) => r.prize_id).sort((a, b) => a - b), prizes3);
-  assert.equal(new Set(won.map((r) => r.member_id)).size, 8);
   state = await rpc('yep_state');
   assert.ok(state.eggs.every((e) => e.smashed && e.prize && e.name));
-  assert.ok(state.stage_prizes.every((p) => p.taken));
 });
 
-test('replacing an absent person keeps the queue position, before they smash', async () => {
+test('the finalist phone shows the final prize after the stage smash', async () => {
   const { rpc } = await setup();
-  await rpc('yep_admin_draw', { p_pin: PIN, p_round: 3, p_source: 'stage' });
+  const { tokens } = await playRounds(rpc, 38);
+  const finalTokens = [];
+  for (const token of tokens) {
+    const my = await rpc('yep_my', { p_token: token });
+    if (my.rounds[1].played) {
+      const after = await rpc('yep_smash', { p_token: token, p_round: 2 });
+      if (after.final.in) finalTokens.push(token);
+    }
+  }
+  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 3, p_status: 'drawn' });
+  const res = await rpc('yep_admin_smash_egg', { p_pin: PIN, p_result_id: null, p_slot: 3 });
+  const prizes = [];
+  for (const token of finalTokens) {
+    const my = await rpc('yep_my', { p_token: token });
+    if (my.final.prize) prizes.push(my.final.prize);
+  }
+  assert.deepEqual(prizes, [res.prize]);
+});
+
+test('replacing an absent finalist keeps the queue position and picks a round 2 non-winner', async () => {
+  const { rpc } = await setup();
+  await playRounds(rpc, 45); // 7 non-winners are left outside the final, so a replacement exists
+  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 3, p_status: 'drawn' });
   let overview = await rpc('yep_admin_overview', { p_pin: PIN });
   const old = overview.results.find((r) => r.round === 3 && r.slot === 2);
   const rep = await rpc('yep_admin_replace', { p_pin: PIN, p_result_id: old.id });
-  assert.ok(rep.id);
+  assert.ok(rep.id, JSON.stringify(rep));
   overview = await rpc('yep_admin_overview', { p_pin: PIN });
   const fresh = overview.results.find((r) => r.id === rep.id);
-  assert.equal(fresh.prize_id, null);
   assert.equal(fresh.slot, 2);
-  assert.notEqual(fresh.member_id, old.member_id);
-  assert.equal(overview.results.find((r) => r.id === old.id).replaced, true);
-
+  assert.equal(fresh.prize_id, null);
+  const earlierWinners = new Set(overview.results.filter((r) => r.round < 3 && !r.replaced).map((r) => r.member_id));
+  assert.ok(!earlierWinners.has(fresh.member_id));
+  const queue = overview.results.filter((r) => r.round === 3 && !r.replaced).map((r) => r.member_id);
+  assert.equal(new Set(queue).size, 8);
   await rpc('yep_admin_smash_egg', { p_pin: PIN, p_result_id: rep.id, p_slot: 4 });
   assert.deepEqual(await rpc('yep_admin_replace', { p_pin: PIN, p_result_id: rep.id }), {
     error: 'ALREADY_REVEALED',
   });
 });
 
-test('replacing an absent winner in rounds 1-2 keeps prize and slot', async () => {
+test('replacing a round 1 winner works only before round 2 is drawn', async () => {
   const { rpc } = await setup();
   await rpc('yep_admin_draw', { p_pin: PIN, p_round: 1, p_source: 'all' });
   let overview = await rpc('yep_admin_overview', { p_pin: PIN });
@@ -256,24 +340,40 @@ test('replacing an absent winner in rounds 1-2 keeps prize and slot', async () =
   assert.equal(fresh.prize_id, old.prize_id);
   assert.equal(fresh.slot, 2);
   assert.notEqual(fresh.member_id, old.member_id);
+  await rpc('yep_admin_draw', { p_pin: PIN, p_round: 2, p_source: 'all' });
+  const other = overview.results.find((r) => r.round === 1 && r.slot === 3);
+  assert.deepEqual(await rpc('yep_admin_replace', { p_pin: PIN, p_result_id: other.id }), {
+    error: 'NEXT_ROUND_DRAWN',
+  });
 });
 
-test('reset order and import guard', async () => {
+test('reset clears a round and every later round; check-ins only before any draw', async () => {
   const { rpc } = await setup();
-  await rpc('yep_admin_draw', { p_pin: PIN, p_round: 1, p_source: 'all' });
-  await rpc('yep_admin_draw', { p_pin: PIN, p_round: 3, p_source: 'stage' });
-  assert.deepEqual(await rpc('yep_admin_reset', { p_pin: PIN, p_round: 1 }), { error: 'RESET_ROUND3_FIRST' });
+  await playRounds(rpc, 38);
+  assert.deepEqual(await rpc('yep_admin_reset', { p_pin: PIN, p_round: 0 }), { error: 'HAS_RESULTS' });
+  assert.deepEqual(await rpc('yep_admin_reset', { p_pin: PIN, p_round: 2 }), { ok: true });
+  let state = await rpc('yep_state');
+  assert.deepEqual(
+    state.rounds.map((r) => [r.round, r.status, r.winners, r.players]),
+    [
+      [1, 'drawn', 15, 38],
+      [2, 'idle', 0, 0],
+      [3, 'idle', 0, 0],
+    ],
+  );
+  assert.deepEqual(await rpc('yep_admin_reset', { p_pin: PIN, p_round: 1 }), { ok: true });
+  assert.deepEqual(await rpc('yep_admin_reset', { p_pin: PIN, p_round: 0 }), { ok: true });
+  state = await rpc('yep_state');
+  assert.equal(state.lobby.checkins, 0);
+  assert.equal(state.lobby.status, 'idle');
+  assert.ok(state.rounds.every((r) => r.status === 'idle' && r.winners === 0));
   assert.deepEqual(
     await rpc('yep_admin_import', { p_pin: PIN, p_members: null, p_prizes: [{ round: 1, name: 'x' }] }),
-    { error: 'HAS_RESULTS' },
+    { ok: true, members: 70, prizes: 1 },
   );
-  assert.deepEqual(await rpc('yep_admin_reset', { p_pin: PIN, p_round: 3 }), { ok: true });
-  assert.deepEqual(await rpc('yep_admin_reset', { p_pin: PIN, p_round: 1 }), { ok: true });
-  const state = await rpc('yep_state');
-  assert.ok(state.rounds.every((r) => r.status === 'idle' && r.winners === 0));
 });
 
-test('import validates rows and duplicates', async () => {
+test('import validates rows and duplicates, and is blocked once there are results', async () => {
   const { rpc } = await setup();
   const bad = await rpc('yep_admin_import', {
     p_pin: PIN,
@@ -294,13 +394,72 @@ test('import validates rows and duplicates', async () => {
     p_prizes: [{ round: 3, name: 'Spa' }],
   });
   assert.deepEqual(ok, { ok: true, members: 1, prizes: 1 });
+  await rpc('yep_admin_import', { p_pin: PIN, p_members: SAMPLE.members, p_prizes: SAMPLE.prizes });
+  await rpc('yep_admin_draw', { p_pin: PIN, p_round: 1, p_source: 'all' });
+  assert.deepEqual(
+    await rpc('yep_admin_import', { p_pin: PIN, p_members: null, p_prizes: [{ round: 1, name: 'x' }] }),
+    { error: 'HAS_RESULTS' },
+  );
+});
+
+test('sync from the Google Sheet adds, updates and removes members but keeps check-ins', async () => {
+  const { rpc } = await setup();
+  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 0, p_status: 'checkin' });
+  const [token1] = await checkinMany(rpc, 1, 1);
+  const list = SAMPLE.members.slice(0, 38).map((m) => ({ ...m }));
+  list[0].name = 'Renamed Person';
+  list.push({ email: 'NEW.person@Example.com ', name: 'New Person', team: '' });
+  const res = await rpc('yep_admin_sync_members', { p_pin: PIN, p_members: list });
+  assert.deepEqual(res, { ok: true, members: 39, added: 1, updated: 1, removed: 32 });
+  const my = await rpc('yep_my', { p_token: token1 });
+  assert.equal(my.name, 'Renamed Person', 'check-in kept and name updated');
+  assert.ok((await rpc('yep_checkin', { p_email: 'new.person@example.com' })).token);
+
+  // Same list again changes nothing.
+  assert.deepEqual(await rpc('yep_admin_sync_members', { p_pin: PIN, p_members: list }), {
+    ok: true,
+    members: 39,
+    added: 0,
+    updated: 0,
+    removed: 0,
+  });
+
+  const bad = await rpc('yep_admin_sync_members', { p_pin: PIN, p_members: [{ email: 'x', name: 'A' }] });
+  assert.equal(bad.error, 'INVALID_MEMBERS');
+
+  // A member who already won cannot be removed.
+  await rpc('yep_admin_draw', { p_pin: PIN, p_round: 1, p_source: 'all' });
+  const overview = await rpc('yep_admin_overview', { p_pin: PIN });
+  const winnerEmail = overview.results[0].email;
+  const blocked = await rpc('yep_admin_sync_members', {
+    p_pin: PIN,
+    p_members: list.filter((m) => m.email.trim().toLowerCase() !== winnerEmail),
+  });
+  assert.equal(blocked.error, 'MEMBER_HAS_RESULT');
+  assert.deepEqual(blocked.detail, [winnerEmail]);
+});
+
+test('final round needs round 2 first and a queue to open', async () => {
+  const { rpc } = await setup();
+  assert.deepEqual(await rpc('yep_admin_draw', { p_pin: PIN, p_round: 3, p_source: 'stage' }), {
+    error: 'PREVIOUS_ROUND_FIRST',
+  });
+  assert.deepEqual(await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 3, p_status: 'drawn' }), {
+    error: 'EMPTY_POOL',
+  });
+  await playRounds(rpc, 38);
+  await rpc('yep_admin_reset', { p_pin: PIN, p_round: 3 });
+  const again = await rpc('yep_admin_draw', { p_pin: PIN, p_round: 3, p_source: 'stage' });
+  assert.equal(again.drawn, 8);
 });
 
 test('pool smaller than prizes draws as many as possible', async () => {
   const { rpc } = await setup();
-  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 1, p_status: 'checkin' });
-  await checkinMany(rpc, 1, 1, 5);
+  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 0, p_status: 'checkin' });
+  await checkinMany(rpc, 1, 5);
   const draw = await rpc('yep_admin_draw', { p_pin: PIN, p_round: 1, p_source: 'checkin' });
   assert.equal(draw.drawn, 5);
   assert.equal(draw.prizes, 15);
+  const r2 = await rpc('yep_admin_draw', { p_pin: PIN, p_round: 2, p_source: 'checkin' });
+  assert.equal(r2.error, 'EMPTY_POOL');
 });

@@ -5,6 +5,7 @@ import { store } from './api.js';
 
 const STORE_KEY = 'yep.offline';
 const ID_BASE = 1_000_000; // keeps local ids apart from server ids
+const OFFLINE_LOBBY = { status: 'closed', updated_at: 0, checkins: 0 }; // phones are not used offline
 
 function randomInt(maxExclusive) {
   const buf = new Uint32Array(1);
@@ -60,16 +61,17 @@ export class OfflineEngine {
     return this.data.results.filter((r) => r.round === round && !r.replaced);
   }
 
-  // Members who already hold a prize in rounds 1-2, on the server or offline.
-  earlierWinners() {
-    const ids = new Set(this.serverResults.filter((r) => r.round < 3).map((r) => r.member_id));
-    this.data.results.filter((r) => r.round < 3 && !r.replaced).forEach((r) => ids.add(r.member_id));
+  // Members who already hold a prize in a round before `round`, on the server or offline.
+  // A prize winner does not play the later rounds.
+  earlierWinners(round) {
+    const ids = new Set(this.serverResults.filter((r) => r.round < round).map((r) => r.member_id));
+    this.data.results.filter((r) => r.round < round && !r.replaced).forEach((r) => ids.add(r.member_id));
     return ids;
   }
 
   candidates(round) {
     const taken = new Set(this.data.results.filter((r) => r.round === round).map((r) => r.member_id));
-    const earlier = round === 3 ? this.earlierWinners() : new Set();
+    const earlier = this.earlierWinners(round);
     return this.members.filter((m) => !taken.has(m.id) && !earlier.has(m.id));
   }
 
@@ -186,13 +188,14 @@ export class OfflineEngine {
     return { ok: true };
   }
 
+  // Clears a round and every later round, like yep_admin_reset.
   reset(round) {
-    if (round === 3) {
-      this.data.eggs = [];
+    this.data.eggs = [];
+    this.data.results = this.data.results.filter((r) => r.round < round);
+    for (let r = round; r <= 3; r++) {
+      this.data.rounds[r] = 'idle';
+      this.touch(r);
     }
-    this.data.results = this.data.results.filter((r) => r.round !== round);
-    this.data.rounds[round] = 'idle';
-    this.touch(round);
     this.save();
     return { ok: true };
   }
@@ -203,7 +206,8 @@ export class OfflineEngine {
       round,
       status: this.data.rounds[round],
       updated_at: this.data.updated[round],
-      checkins: 0,
+      players: 0,
+      smashed: 0,
       prizes: this.prizes.filter((p) => p.round === round).length,
       winners: active.length,
       revealed: active.filter((r) => r.revealed_at).length,
@@ -214,6 +218,7 @@ export class OfflineEngine {
   // Same shape as yep_admin_overview.
   overview() {
     return {
+      lobby: OFFLINE_LOBBY,
       rounds: [1, 2, 3].map((r) => this.roundStats(r)),
       members: this.members,
       prizes: this.prizes,
@@ -261,7 +266,14 @@ export class OfflineEngine {
     const stagePrizes = this.prizes
       .filter((p) => p.round === 3)
       .map((p) => ({ name: p.name, taken: this.data.eggs.some((e) => e.prize_id === p.id && e.result_id) }));
-    return { active: activeRound ? activeRound.round : null, rounds, results, eggs, stage_prizes: stagePrizes };
+    return {
+      active: activeRound ? activeRound.round : null,
+      lobby: OFFLINE_LOBBY,
+      rounds,
+      results,
+      eggs,
+      stage_prizes: stagePrizes,
+    };
   }
 
   clear() {
