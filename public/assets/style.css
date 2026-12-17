@@ -1,4 +1,5 @@
-/* DSS Cannes · YEP 2026 — premiere-night look: velvet curtains, spotlight, credits. */
+/* DSS Cannes · YEP 2026: the event key visual (red carpet, gold film cameras) as backdrop,
+   black and gold like the key visual, red carpet accents. */
 
 @font-face {
   font-family: 'Be Vietnam Pro';
@@ -69,10 +70,10 @@
 }
 
 :root {
-  /* Riviera night */
-  --night: #121a3a;
-  --night-deep: #0a1028;
-  --night-soft: #1e2853;
+  /* Premiere black, warm like the key visual */
+  --night: #17120c;
+  --night-deep: #0b0906;
+  --night-soft: #2b2216;
   /* Velvet and carpet */
   --velvet: #7a1424;
   --velvet-deep: #470a15;
@@ -107,8 +108,10 @@ body {
 }
 
 body {
-  background: radial-gradient(120% 90% at 50% 0%, var(--night-soft), var(--night) 45%, var(--night-deep));
-  background-attachment: fixed;
+  background:
+    linear-gradient(rgba(11, 9, 6, 0.62), rgba(11, 9, 6, 0.8)),
+    url('bg-cannes.jpg') center / cover no-repeat fixed,
+    var(--night-deep);
 }
 
 button {
@@ -170,8 +173,10 @@ button {
   height: 100vh;
   user-select: none;
   background:
-    radial-gradient(70vw 40vh at var(--spot-x, 50%) 88%, rgba(165, 28, 45, 0.28), transparent 70%),
-    radial-gradient(120% 100% at 50% 10%, var(--night-soft), var(--night) 50%, var(--night-deep));
+    radial-gradient(58vw 52vh at 50% 34%, rgba(255, 224, 166, 0.2), transparent 72%),
+    radial-gradient(70vw 36vh at var(--spot-x, 50%) 92%, rgba(214, 48, 58, 0.22), transparent 70%),
+    url('bg-cannes.jpg') center / cover no-repeat,
+    var(--night-deep);
 }
 .spot {
   position: fixed;
@@ -181,7 +186,7 @@ button {
   width: 64vh;
   transform: translateX(-50%);
   pointer-events: none;
-  background: linear-gradient(to bottom, rgba(255, 236, 196, 0.26), rgba(255, 236, 196, 0.08) 70%, transparent);
+  background: linear-gradient(to bottom, rgba(255, 230, 178, 0.3), rgba(255, 230, 178, 0.1) 70%, transparent);
   clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
   transition: left 0.9s ease;
 }
@@ -192,57 +197,6 @@ button {
   height: 100vh;
   display: block;
 }
-.curtain {
-  position: fixed;
-  top: 0;
-  bottom: 0;
-  width: 9vw;
-  pointer-events: none;
-  z-index: 2;
-  background: repeating-linear-gradient(
-    90deg,
-    var(--velvet-deep) 0,
-    var(--velvet) 1.1vw,
-    #b0283a 1.7vw,
-    var(--velvet) 2.4vw,
-    var(--velvet-deep) 3vw
-  );
-}
-.curtain.left {
-  left: 0;
-  clip-path: polygon(0 0, 100% 0, 100% 34%, 46% 60%, 72% 100%, 0 100%);
-}
-.curtain.right {
-  right: 0;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 28% 100%, 54% 60%, 0 34%);
-}
-.curtain::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.35), transparent 40%, transparent 60%, rgba(0, 0, 0, 0.35));
-}
-.valance {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 5.5vh;
-  z-index: 3;
-  pointer-events: none;
-  background: repeating-linear-gradient(90deg, var(--velvet-deep) 0, var(--velvet) 2vw, var(--velvet-deep) 4vw);
-  border-bottom: 0.45vh solid var(--gold);
-}
-.valance::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 100%;
-  height: 1.6vh;
-  background: radial-gradient(circle at 50% 0, var(--gold-deep) 0 0.5vh, transparent 0.55vh) 0 0 / 2vw 1.6vh repeat-x;
-}
-
 .led-top {
   position: fixed;
   top: 9vh;
@@ -264,8 +218,13 @@ button {
   font-size: 6.6vh;
   line-height: 1.1;
   margin: 0.6vh 0 0;
-  color: var(--ivory);
-  text-shadow: 0 0.4vh 2.4vh rgba(0, 0, 0, 0.55);
+  color: var(--gold-light);
+  /* Gold lettering like the key visual title */
+  background: linear-gradient(180deg, #fff6d6 0%, #f3d488 42%, #c99a3c 70%, #f0d58e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0.3vh 1.4vh rgba(0, 0, 0, 0.7)) drop-shadow(0 0 1.6vh rgba(255, 210, 120, 0.25));
 }
 .led-bottom {
   position: fixed;
@@ -370,6 +329,11 @@ button {
   grid-auto-rows: minmax(0, 7vh);
   column-gap: 3vw;
   align-content: start;
+  padding: 1.6vh 1.6vw;
+  border-radius: 1.4vh;
+  background: rgba(11, 9, 6, 0.58);
+  box-shadow: inset 0 0 0 1px var(--line);
+  backdrop-filter: blur(4px);
 }
 .credits.full {
   left: 12vw;
@@ -467,10 +431,15 @@ button {
 /* Round 3 side panels: prizes still in the eggs, and who goes on stage next */
 .stage-panel {
   position: fixed;
-  top: 9vh;
+  top: 20vh; /* below the round title */
   width: 19vw;
   z-index: 4;
   pointer-events: none;
+  padding: 1.4vh 1.2vw;
+  border-radius: 1.2vh;
+  background: rgba(11, 9, 6, 0.62);
+  box-shadow: inset 0 0 0 1px var(--line);
+  backdrop-filter: blur(4px);
 }
 .stage-panel.left {
   left: 11vw;
@@ -586,10 +555,36 @@ button {
   padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
   text-align: center;
   -webkit-tap-highlight-color: transparent;
-  background:
-    radial-gradient(55% 45% at 50% 0%, rgba(255, 236, 196, 0.16), transparent 75%),
-    radial-gradient(90% 40% at 50% 100%, rgba(165, 28, 45, 0.35), transparent 70%),
-    radial-gradient(120% 90% at 50% 0%, var(--night-soft), var(--night) 50%, var(--night-deep));
+  /* The key visual shows through ::before (top) and ::after (bottom); html paints the dark base. */
+  background: radial-gradient(70% 40% at 50% 38%, rgba(255, 224, 166, 0.16), transparent 75%);
+}
+/* Phones are portrait: the whole key visual as a band at the top, its red carpet at the bottom. */
+.phone::before,
+.phone::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: url('bg-cannes.jpg');
+  background-repeat: no-repeat;
+}
+.phone::before {
+  top: 0;
+  height: 55.8vw; /* the key visual's own height at full width (1072 / 1920) */
+  background-size: 100% 100%;
+  background-position: top center;
+  -webkit-mask-image: linear-gradient(#000 45%, transparent);
+  mask-image: linear-gradient(#000 45%, transparent);
+}
+.phone::after {
+  bottom: 0;
+  height: 42vh;
+  background-size: auto 100%;
+  background-position: bottom center;
+  -webkit-mask-image: linear-gradient(transparent, #000 45%);
+  mask-image: linear-gradient(transparent, #000 45%);
 }
 .phone header {
   width: 100%;
@@ -606,6 +601,11 @@ button {
   font-size: 30px;
   line-height: 1.15;
   margin: 6px 0 0;
+  background: linear-gradient(180deg, #fff6d6 0%, #f3d488 45%, #c99a3c 75%, #f0d58e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.7));
 }
 .phone .p-round {
   font-family: var(--serif);
@@ -808,7 +808,8 @@ button {
   vertical-align: -1px;
 }
 .panel {
-  background: rgba(30, 40, 83, 0.55);
+  background: rgba(20, 15, 9, 0.74);
+  backdrop-filter: blur(6px);
   border: 1px solid rgba(247, 240, 225, 0.08);
   border-radius: 14px;
   padding: 18px 20px;
@@ -928,7 +929,7 @@ table.results td .btn {
   border-radius: 10px;
   padding: 10px;
   border: 1px solid rgba(247, 240, 225, 0.15);
-  background: rgba(10, 16, 40, 0.6);
+  background: rgba(8, 6, 4, 0.7);
   color: var(--ivory);
 }
 .data-grid {
@@ -990,4 +991,10 @@ details summary {
   .spot {
     transition: none;
   }
+}
+/* No empty dark box before the first winner hatches. */
+.credits:empty {
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
 }
