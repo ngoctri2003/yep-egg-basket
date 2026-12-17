@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>YEP 2026 · Admin</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="assets/style.css" />
+    <script src="config.js"></script>
+  </head>
+  <body>
+    <div class="admin">
+      <form class="login hidden" id="login" autocomplete="off">
+        <h1 data-t="adminTitle"></h1>
+        <label for="pin" data-t="adminPin"></label>
+        <input class="pin-input" type="password" id="pin" />
+        <div class="notice err hidden" id="loginError"></div>
+        <button class="btn" type="submit" data-t="adminLogin"></button>
+      </form>
+
+      <div class="hidden" id="app">
+        <div class="bar">
+          <div class="group">
+            <h1 data-t="adminTitle"></h1>
+            <span class="chip online" id="connChip" data-t="adminOnline"></span>
+          </div>
+          <div class="group">
+            <a class="btn btn-ghost" href="screen.html" target="_blank" rel="noopener" data-t="adminLinkScreen"></a>
+            <a class="btn btn-ghost" href="index.html" target="_blank" rel="noopener" data-t="adminLinkPhone"></a>
+            <button class="btn btn-ghost" id="exportBtn" type="button" data-t="adminExport"></button>
+            <label class="btn btn-ghost"><input type="checkbox" id="offlineToggle" /> <span data-t="adminOfflineToggle"></span></label>
+            <button class="btn btn-ghost" id="logoutBtn" type="button" data-t="adminLogout"></button>
+          </div>
+        </div>
+
+        <div class="notice hidden" id="notice"></div>
+        <div class="notice err hidden" id="offlineBanner">
+          <div data-t="adminOfflineOn"></div>
+          <div class="help" data-t="adminOfflineHint"></div>
+        </div>
+
+        <div id="rounds"></div>
+
+        <details class="panel" id="dataPanel">
+          <summary><span data-t="adminData"></span> · <span id="counts"></span></summary>
+          <div class="data-grid" style="margin-top: 12px">
+            <div>
+              <h2 data-t="adminMembers"></h2>
+              <p class="help" data-t="adminMembersHelp"></p>
+              <textarea id="membersInput" spellcheck="false"></textarea>
+            </div>
+            <div>
+              <h2 data-t="adminPrizes"></h2>
+              <p class="help" data-t="adminPrizesHelp"></p>
+              <textarea id="prizesInput" spellcheck="false"></textarea>
+            </div>
+          </div>
+          <div class="actions" style="margin-top: 12px">
+            <button class="btn" id="importBtn" type="button" data-t="adminImport"></button>
+            <button class="btn btn-danger" id="clearCacheBtn" type="button" data-t="adminClearCache"></button>
+          </div>
+        </details>
+      </div>
+    </div>
+    <script type="module" src="assets/admin.js"></script>
+  </body>
+</html>

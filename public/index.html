@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1a1040" />
+    <title>YEP 2026</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="assets/style.css" />
+    <script src="config.js"></script>
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three.module.min.js", "canvas-confetti": "./vendor/confetti.module.mjs" } }
+    </script>
+  </head>
+  <body class="phone">
+    <header>
+      <div class="p-event" data-t="eventName"></div>
+      <h1 data-t="appName"></h1>
+      <div class="p-round" id="roundTitle"></div>
+    </header>
+
+    <main>
+      <div class="egg-stage hidden" id="eggStage"><canvas id="eggCanvas"></canvas></div>
+
+      <section id="viewWait" class="hidden">
+        <p class="msg" id="waitMsg"></p>
+      </section>
+
+      <section id="viewEmail" class="hidden">
+        <div class="paper">
+          <div class="paper-head" data-t="phoneTicket"></div>
+          <div class="paper-sub" data-t="phoneTicketSub"></div>
+          <div class="paper-cut" aria-hidden="true"></div>
+          <form id="emailForm" novalidate>
+            <label for="email" data-t="phoneEmailLabel"></label>
+            <input
+              type="email"
+              id="email"
+              autocomplete="email"
+              inputmode="email"
+              autocapitalize="off"
+              spellcheck="false"
+              required
+              data-t-placeholder="phoneEmailPlaceholder"
+            />
+            <div class="error" id="emailError" role="alert"></div>
+            <button class="btn" type="submit" id="joinBtn" data-t="phoneJoin"></button>
+          </form>
+        </div>
+      </section>
+
+      <section id="viewJoined" class="hidden">
+        <p class="msg" id="helloMsg"></p>
+        <p class="msg-sub" id="joinedMsg"></p>
+        <div class="taps" id="taps"></div>
+      </section>
+
+      <section id="viewResult" class="hidden">
+        <div class="award hidden" id="prizeCard">
+          <div class="lbl" data-t="phoneWin"></div>
+          <div class="prize" id="prizeName"></div>
+          <div class="who" id="prizeWho"></div>
+        </div>
+        <p class="msg hidden" id="loseMsg" data-t="phoneLose"></p>
+        <p class="msg-sub" id="resultNote"></p>
+      </section>
+
+      <button class="link-btn hidden" id="notMe" type="button" data-t="phoneNotMe"></button>
+    </main>
+
+    <script type="module" src="assets/phone.js"></script>
+  </body>
+</html>

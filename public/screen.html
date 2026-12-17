@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>YEP 2026</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="assets/style.css" />
+    <script src="config.js"></script>
+    <script src="vendor/qrcode.js"></script>
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three.module.min.js", "canvas-confetti": "./vendor/confetti.module.mjs" } }
+    </script>
+  </head>
+  <body class="led">
+    <div class="spot" aria-hidden="true"></div>
+    <canvas id="scene"></canvas>
+    <div class="curtain left" aria-hidden="true"></div>
+    <div class="curtain right" aria-hidden="true"></div>
+    <div class="valance" aria-hidden="true"></div>
+
+    <div class="led-top">
+      <div class="led-event" data-t="eventName"></div>
+      <h1 class="led-title" id="title"></h1>
+    </div>
+
+    <section class="ticket hidden" id="qrCard">
+      <div class="ticket-head" data-t="ledTicketHead"></div>
+      <div class="ticket-sub" data-t="ledScan"></div>
+      <div class="qr" id="qr"></div>
+      <div class="ticket-cut" aria-hidden="true"></div>
+      <div class="ticket-url" id="qrUrl"></div>
+    </section>
+
+    <section class="checkin-count hidden" id="countBox">
+      <div class="num" id="countNum">0</div>
+      <div class="lbl" data-t="ledCheckins"></div>
+    </section>
+
+    <section class="credits hidden" id="winners"></section>
+    <div class="stage-labels" id="stageLabels"></div>
+    <aside class="stage-panel left hidden" id="stagePrizes">
+      <h2 data-t="ledStagePrizes"></h2>
+      <ul id="prizeList"></ul>
+    </aside>
+    <aside class="stage-panel right hidden" id="stageQueue">
+      <h2 data-t="ledStageQueue"></h2>
+      <ol id="queueList"></ol>
+    </aside>
+
+    <div class="led-bottom" id="bottom"></div>
+    <div class="overlay-sound" id="soundHint" data-t="ledSound"></div>
+    <div class="led-badge hidden" id="offlineBadge" data-t="ledOffline"></div>
+
+    <form class="pin-box hidden" id="pinBox" autocomplete="off">
+      <span data-t="ledPinPrompt"></span>
+      <input type="password" id="pinInput" />
+      <button class="btn btn-ghost" type="submit">OK</button>
+    </form>
+    <div class="toast hidden" id="toast"></div>
+
+    <script type="module" src="assets/screen.js"></script>
+  </body>
+</html>

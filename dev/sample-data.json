@@ -1,0 +1,508 @@
+{
+ "members": [
+  {
+   "email": "member01@example.com",
+   "name": "Nguyễn Văn An",
+   "team": "Dev"
+  },
+  {
+   "email": "member02@example.com",
+   "name": "Trần Quang Hà",
+   "team": "QA"
+  },
+  {
+   "email": "member03@example.com",
+   "name": "Lê Đức Long",
+   "team": "BA"
+  },
+  {
+   "email": "member04@example.com",
+   "name": "Phạm Thị Phúc",
+   "team": "Sales"
+  },
+  {
+   "email": "member05@example.com",
+   "name": "Hoàng Thanh Trang",
+   "team": "Marketing"
+  },
+  {
+   "email": "member06@example.com",
+   "name": "Vũ Ngọc Bình",
+   "team": "Admin"
+  },
+  {
+   "email": "member07@example.com",
+   "name": "Đặng Minh Hiếu",
+   "team": "BOD"
+  },
+  {
+   "email": "member08@example.com",
+   "name": "Bùi Hải Mai",
+   "team": "Dev"
+  },
+  {
+   "email": "member09@example.com",
+   "name": "Đỗ Hồng Quân",
+   "team": "QA"
+  },
+  {
+   "email": "member10@example.com",
+   "name": "Ngô Thu Tuấn",
+   "team": "BA"
+  },
+  {
+   "email": "member11@example.com",
+   "name": "Nguyễn Văn Chi",
+   "team": "Sales"
+  },
+  {
+   "email": "member12@example.com",
+   "name": "Trần Quang Hương",
+   "team": "Marketing"
+  },
+  {
+   "email": "member13@example.com",
+   "name": "Lê Đức Nam",
+   "team": "Admin"
+  },
+  {
+   "email": "member14@example.com",
+   "name": "Phạm Thị Sơn",
+   "team": "BOD"
+  },
+  {
+   "email": "member15@example.com",
+   "name": "Hoàng Thanh Vy",
+   "team": "Dev"
+  },
+  {
+   "email": "member16@example.com",
+   "name": "Vũ Ngọc Dũng",
+   "team": "QA"
+  },
+  {
+   "email": "member17@example.com",
+   "name": "Đặng Minh Khánh",
+   "team": "BA"
+  },
+  {
+   "email": "member18@example.com",
+   "name": "Bùi Hải Ngân",
+   "team": "Sales"
+  },
+  {
+   "email": "member19@example.com",
+   "name": "Đỗ Hồng Tâm",
+   "team": "Marketing"
+  },
+  {
+   "email": "member20@example.com",
+   "name": "Ngô Thu Yến",
+   "team": "Admin"
+  },
+  {
+   "email": "member21@example.com",
+   "name": "Nguyễn Văn Giang",
+   "team": "BOD"
+  },
+  {
+   "email": "member22@example.com",
+   "name": "Trần Quang Linh",
+   "team": "Dev"
+  },
+  {
+   "email": "member23@example.com",
+   "name": "Lê Đức Phong",
+   "team": "QA"
+  },
+  {
+   "email": "member24@example.com",
+   "name": "Phạm Thị Thảo",
+   "team": "BA"
+  },
+  {
+   "email": "member25@example.com",
+   "name": "Hoàng Thanh An",
+   "team": "Sales"
+  },
+  {
+   "email": "member26@example.com",
+   "name": "Vũ Ngọc Hà",
+   "team": "Marketing"
+  },
+  {
+   "email": "member27@example.com",
+   "name": "Đặng Minh Long",
+   "team": "Admin"
+  },
+  {
+   "email": "member28@example.com",
+   "name": "Bùi Hải Phúc",
+   "team": "BOD"
+  },
+  {
+   "email": "member29@example.com",
+   "name": "Đỗ Hồng Trang",
+   "team": "Dev"
+  },
+  {
+   "email": "member30@example.com",
+   "name": "Ngô Thu Bình",
+   "team": "QA"
+  },
+  {
+   "email": "member31@example.com",
+   "name": "Nguyễn Văn Hiếu",
+   "team": "BA"
+  },
+  {
+   "email": "member32@example.com",
+   "name": "Trần Quang Mai",
+   "team": "Sales"
+  },
+  {
+   "email": "member33@example.com",
+   "name": "Lê Đức Quân",
+   "team": "Marketing"
+  },
+  {
+   "email": "member34@example.com",
+   "name": "Phạm Thị Tuấn",
+   "team": "Admin"
+  },
+  {
+   "email": "member35@example.com",
+   "name": "Hoàng Thanh Chi",
+   "team": "BOD"
+  },
+  {
+   "email": "member36@example.com",
+   "name": "Vũ Ngọc Hương",
+   "team": "Dev"
+  },
+  {
+   "email": "member37@example.com",
+   "name": "Đặng Minh Nam",
+   "team": "QA"
+  },
+  {
+   "email": "member38@example.com",
+   "name": "Bùi Hải Sơn",
+   "team": "BA"
+  },
+  {
+   "email": "member39@example.com",
+   "name": "Đỗ Hồng Vy",
+   "team": "Sales"
+  },
+  {
+   "email": "member40@example.com",
+   "name": "Ngô Thu Dũng",
+   "team": "Marketing"
+  },
+  {
+   "email": "member41@example.com",
+   "name": "Nguyễn Văn Khánh",
+   "team": "Admin"
+  },
+  {
+   "email": "member42@example.com",
+   "name": "Trần Quang Ngân",
+   "team": "BOD"
+  },
+  {
+   "email": "member43@example.com",
+   "name": "Lê Đức Tâm",
+   "team": "Dev"
+  },
+  {
+   "email": "member44@example.com",
+   "name": "Phạm Thị Yến",
+   "team": "QA"
+  },
+  {
+   "email": "member45@example.com",
+   "name": "Hoàng Thanh Giang",
+   "team": "BA"
+  },
+  {
+   "email": "member46@example.com",
+   "name": "Vũ Ngọc Linh",
+   "team": "Sales"
+  },
+  {
+   "email": "member47@example.com",
+   "name": "Đặng Minh Phong",
+   "team": "Marketing"
+  },
+  {
+   "email": "member48@example.com",
+   "name": "Bùi Hải Thảo",
+   "team": "Admin"
+  },
+  {
+   "email": "member49@example.com",
+   "name": "Đỗ Hồng An",
+   "team": "BOD"
+  },
+  {
+   "email": "member50@example.com",
+   "name": "Ngô Thu Hà",
+   "team": "Dev"
+  },
+  {
+   "email": "member51@example.com",
+   "name": "Nguyễn Văn Long",
+   "team": "QA"
+  },
+  {
+   "email": "member52@example.com",
+   "name": "Trần Quang Phúc",
+   "team": "BA"
+  },
+  {
+   "email": "member53@example.com",
+   "name": "Lê Đức Trang",
+   "team": "Sales"
+  },
+  {
+   "email": "member54@example.com",
+   "name": "Phạm Thị Bình",
+   "team": "Marketing"
+  },
+  {
+   "email": "member55@example.com",
+   "name": "Hoàng Thanh Hiếu",
+   "team": "Admin"
+  },
+  {
+   "email": "member56@example.com",
+   "name": "Vũ Ngọc Mai",
+   "team": "BOD"
+  },
+  {
+   "email": "member57@example.com",
+   "name": "Đặng Minh Quân",
+   "team": "Dev"
+  },
+  {
+   "email": "member58@example.com",
+   "name": "Bùi Hải Tuấn",
+   "team": "QA"
+  },
+  {
+   "email": "member59@example.com",
+   "name": "Đỗ Hồng Chi",
+   "team": "BA"
+  },
+  {
+   "email": "member60@example.com",
+   "name": "Ngô Thu Hương",
+   "team": "Sales"
+  },
+  {
+   "email": "member61@example.com",
+   "name": "Nguyễn Văn Nam",
+   "team": "Marketing"
+  },
+  {
+   "email": "member62@example.com",
+   "name": "Trần Quang Sơn",
+   "team": "Admin"
+  },
+  {
+   "email": "member63@example.com",
+   "name": "Lê Đức Vy",
+   "team": "BOD"
+  },
+  {
+   "email": "member64@example.com",
+   "name": "Phạm Thị Dũng",
+   "team": "Dev"
+  },
+  {
+   "email": "member65@example.com",
+   "name": "Hoàng Thanh Khánh",
+   "team": "QA"
+  },
+  {
+   "email": "member66@example.com",
+   "name": "Vũ Ngọc Ngân",
+   "team": "BA"
+  },
+  {
+   "email": "member67@example.com",
+   "name": "Đặng Minh Tâm",
+   "team": "Sales"
+  },
+  {
+   "email": "member68@example.com",
+   "name": "Bùi Hải Yến",
+   "team": "Marketing"
+  },
+  {
+   "email": "member69@example.com",
+   "name": "Đỗ Hồng Giang",
+   "team": "Admin"
+  },
+  {
+   "email": "member70@example.com",
+   "name": "Ngô Thu Linh",
+   "team": "BOD"
+  }
+ ],
+ "prizes": [
+  {
+   "round": 1,
+   "name": "Bàn phím cơ"
+  },
+  {
+   "round": 1,
+   "name": "Chuột không dây"
+  },
+  {
+   "round": 1,
+   "name": "Tai nghe chống ồn"
+  },
+  {
+   "round": 1,
+   "name": "Giá đỡ laptop"
+  },
+  {
+   "round": 1,
+   "name": "Webcam HD"
+  },
+  {
+   "round": 1,
+   "name": "Đèn bàn LED"
+  },
+  {
+   "round": 1,
+   "name": "Hub USB-C"
+  },
+  {
+   "round": 1,
+   "name": "Ghế công thái học mini"
+  },
+  {
+   "round": 1,
+   "name": "Loa Bluetooth"
+  },
+  {
+   "round": 1,
+   "name": "Bàn di chuột lớn"
+  },
+  {
+   "round": 1,
+   "name": "Sạc dự phòng"
+  },
+  {
+   "round": 1,
+   "name": "Ổ cứng SSD"
+  },
+  {
+   "round": 1,
+   "name": "Micro thu âm"
+  },
+  {
+   "round": 1,
+   "name": "Kệ màn hình"
+  },
+  {
+   "round": 1,
+   "name": "Bình giữ nhiệt"
+  },
+  {
+   "round": 2,
+   "name": "Voucher buffet lẩu"
+  },
+  {
+   "round": 2,
+   "name": "Voucher trà sữa"
+  },
+  {
+   "round": 2,
+   "name": "Voucher cà phê"
+  },
+  {
+   "round": 2,
+   "name": "Voucher pizza"
+  },
+  {
+   "round": 2,
+   "name": "Voucher nướng BBQ"
+  },
+  {
+   "round": 2,
+   "name": "Hộp bánh cao cấp"
+  },
+  {
+   "round": 2,
+   "name": "Voucher sushi"
+  },
+  {
+   "round": 2,
+   "name": "Giỏ trái cây"
+  },
+  {
+   "round": 2,
+   "name": "Voucher gà rán"
+  },
+  {
+   "round": 2,
+   "name": "Voucher bánh mì"
+  },
+  {
+   "round": 2,
+   "name": "Voucher phở"
+  },
+  {
+   "round": 2,
+   "name": "Set trà chiều"
+  },
+  {
+   "round": 2,
+   "name": "Voucher kem"
+  },
+  {
+   "round": 2,
+   "name": "Voucher dimsum"
+  },
+  {
+   "round": 2,
+   "name": "Voucher bún chả"
+  },
+  {
+   "round": 3,
+   "name": "Voucher spa"
+  },
+  {
+   "round": 3,
+   "name": "Voucher massage"
+  },
+  {
+   "round": 3,
+   "name": "Một đêm resort"
+  },
+  {
+   "round": 3,
+   "name": "Vé xem phim đôi"
+  },
+  {
+   "round": 3,
+   "name": "Voucher yoga"
+  },
+  {
+   "round": 3,
+   "name": "Voucher xông hơi"
+  },
+  {
+   "round": 3,
+   "name": "Gối massage"
+  },
+  {
+   "round": 3,
+   "name": "Máy xông tinh dầu"
+  }
+ ]
+}

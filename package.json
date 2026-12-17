@@ -1,0 +1,24 @@
+{
+  "name": "yep-egg-basket",
+  "version": "1.0.0",
+  "description": "YEP 2026 lucky egg basket draw (LED screen, phone smash, operator panel)",
+  "scripts": {
+    "dev": "node scripts/copy-vendor.mjs && node dev/server.mjs",
+    "test": "node --test dev/db.test.mjs && YEP_TEST_BACKEND=memory node --test dev/db.test.mjs",
+    "build": "node scripts/copy-vendor.mjs && node scripts/build-config.mjs",
+    "build:preview": "node scripts/copy-vendor.mjs && node scripts/build-preview.mjs"
+  },
+  "dependencies": {
+    "@fontsource/be-vietnam-pro": "^5.3.1",
+    "@fontsource/playfair-display": "^5.3.1",
+    "canvas-confetti": "^1.9.3",
+    "qrcode-generator": "^1.4.4",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.2.17",
+    "playwright": "^1.63.0"
+  },
+  "private": true,
+  "type": "module"
+}

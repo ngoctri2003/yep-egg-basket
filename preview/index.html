@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bản xem trước rổ trứng YEP 2026</title>
+    <meta
+      name="claude:search"
+      content="Bản xem trước tool quay thưởng rổ trứng may mắn cho YEP 2026. Một trang gồm màn hình LED sân khấu, trang điều khiển và vài điện thoại giả lập để chạy thử ba lượt quay. Giao diện rèm nhung đỏ, spotlight và rổ trứng 3D."
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="assets/style.css" />
+    <style>
+      body.harness {
+        margin: 0;
+        padding: 14px clamp(10px, 2vw, 24px) 40px;
+        font-size: 14px;
+      }
+      .h-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 16px;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+      }
+      .h-bar h1 {
+        font-family: var(--serif);
+        font-weight: 700;
+        font-size: 22px;
+        margin: 0;
+      }
+      .h-bar .group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .h-bar .btn {
+        padding: 0.55em 1em;
+        font-size: 14px;
+      }
+      .h-pin {
+        font-weight: 700;
+        color: var(--gold-light);
+      }
+      .h-note {
+        color: rgba(247, 240, 225, 0.7);
+        margin: 0 0 12px;
+        line-height: 1.5;
+        max-width: 110ch;
+      }
+      .h-msg {
+        min-height: 1.4em;
+        font-weight: 700;
+        color: var(--gold-light);
+        margin-bottom: 8px;
+      }
+      .h-label {
+        font-weight: 700;
+        color: rgba(247, 240, 225, 0.75);
+        margin: 0 0 6px;
+      }
+      .h-led {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 0 0 1px var(--line);
+        background: #000;
+      }
+      .h-led iframe {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 1920px;
+        height: 1080px;
+        border: 0;
+        transform-origin: 0 0;
+      }
+      .h-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 18px;
+        align-items: start;
+      }
+      .h-left {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      @media (max-width: 1200px) {
+        .h-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .h-admin iframe {
+        width: 100%;
+        height: 760px;
+        border: 0;
+        border-radius: 12px;
+        box-shadow: 0 0 0 1px var(--line);
+        background: var(--night-deep);
+      }
+      .h-phones {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        max-width: 660px;
+      }
+      .h-phone {
+        width: 322px;
+      }
+      .h-phone .frame {
+        width: 322px;
+        height: 620px;
+        border-radius: 34px;
+        padding: 10px;
+        background: #05070f;
+        box-shadow: 0 0 0 1px var(--line);
+        overflow: hidden;
+      }
+      .h-phone iframe {
+        width: 390px;
+        height: 776px;
+        border: 0;
+        border-radius: 26px;
+        transform: scale(0.774);
+        transform-origin: 0 0;
+      }
+      .h-loading {
+        padding: 60px 0;
+        font-family: var(--serif);
+        font-size: 22px;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body class="harness">
+    <div class="h-bar">
+      <h1 data-t="previewTitle"></h1>
+      <div class="group">
+        <span class="h-pin" id="pin"></span>
+        <button class="btn" type="button" id="crowdBtn" data-t="previewAddCrowd" disabled></button>
+        <button class="btn btn-ghost" type="button" id="phoneBtn" data-t="previewAddPhone" disabled></button>
+        <button class="btn btn-ghost" type="button" id="restartBtn" data-t="previewRestart"></button>
+      </div>
+    </div>
+    <p class="h-note"><span data-t="previewNote"></span> <span data-t="previewHint"></span></p>
+    <div class="h-msg" id="msg" role="status"></div>
+
+    <div class="h-loading" id="loading" data-t="previewLoading"></div>
+
+    <div class="hidden" id="stage">
+      <div class="h-grid">
+        <div class="h-left">
+          <div>
+            <p class="h-label" data-t="previewLed"></p>
+            <div class="h-led" id="ledBox"></div>
+          </div>
+          <div class="h-admin">
+            <p class="h-label" data-t="previewAdmin"></p>
+            <div id="adminBox"></div>
+          </div>
+        </div>
+        <div class="h-phones" id="phones"></div>
+      </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script type="module" src="preview.js"></script>
+  </body>
+</html>
