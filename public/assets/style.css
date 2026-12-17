@@ -586,6 +586,20 @@ button {
   -webkit-mask-image: linear-gradient(transparent, #000 45%);
   mask-image: linear-gradient(transparent, #000 45%);
 }
+/* Wide screens (tablet, laptop): one full-screen key visual instead of the two portrait layers. */
+@media (min-aspect-ratio: 3/4) {
+  .phone::before {
+    height: 100vh;
+    background-size: cover;
+    background-position: center;
+    -webkit-mask-image: none;
+    mask-image: none;
+    opacity: 0.85;
+  }
+  .phone::after {
+    display: none;
+  }
+}
 .phone header {
   width: 100%;
 }
