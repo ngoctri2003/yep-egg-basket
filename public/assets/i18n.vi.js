@@ -26,14 +26,16 @@ export const STRINGS = {
 
   // LED page controls (hidden, press P)
   ctlTitle: 'Điều khiển',
+  ctlFinishHint: 'Các quả chưa đập sẽ tự mở, rồi lượt sau tự bắt đầu',
+  ctlFabUnlock: 'Mở điều khiển (nhập PIN)',
   ctlPin: 'Mã PIN điều khiển',
   ctlUnlock: 'Mở khoá',
   ctlUnlocked: 'Đã mở khoá điều khiển',
   ctlLock: 'Khoá lại',
   ctlAuto: 'Tự động chuyển lượt',
   ctlSeconds: 'Thời gian mỗi lượt (giây)',
-  ctlStartRound: 'Bắt đầu lượt {n} ngay',
-  ctlFinishRound: 'Kết thúc lượt {n} (mở các quả còn lại)',
+  ctlStartRound: 'Bắt đầu lượt {n}',
+  ctlFinishRound: 'Kết thúc lượt {n}',
   ctlOpenFinal: 'Mở vòng cuối lên LED',
   ctlFinishFinal: 'Kết thúc vòng cuối',
   ctlStarted: 'Đã bốc lượt {n}: {drawn}/{prizes} quà',

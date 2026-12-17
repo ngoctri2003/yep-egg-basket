@@ -22,7 +22,11 @@ export function initControl({ toast, refreshScreen }) {
   toggle.setAttribute('aria-label', t('ctlTitle'));
   const panel = document.createElement('section');
   panel.className = 'ctl-panel hidden';
-  document.body.append(toggle, panel);
+  // Big start/advance button, always visible while there is a next step (or a PIN to enter).
+  const fab = document.createElement('button');
+  fab.type = 'button';
+  fab.className = 'ctl-fab';
+  document.body.append(toggle, panel, fab);
 
   const seconds = () => Math.max(10, Number(store.get('yep.roundSeconds')) || DEFAULT_SECONDS);
   const round = (n) => overview?.rounds?.find((r) => r.round === n);
@@ -150,6 +154,33 @@ export function initControl({ toast, refreshScreen }) {
     timerEl.classList.remove('hidden');
   }
 
+  // ---- floating button ----------------------------------------------------
+
+  function drawFab() {
+    const step = pin ? nextStep() : null;
+    fab.textContent = pin ? step?.label || '' : t('ctlFabUnlock');
+    fab.title = pin && step && step.label.startsWith('Kết thúc') ? t('ctlFinishHint') : '';
+    fab.dataset.mode = pin ? (step ? 'step' : 'none') : 'unlock';
+  }
+  fab.addEventListener('click', async () => {
+    if (!pin) {
+      togglePanel();
+      return;
+    }
+    const step = nextStep();
+    if (!step || busy) {
+      return;
+    }
+    fab.disabled = true;
+    try {
+      await step.run();
+    } catch {
+      /* reported */
+    }
+    fab.disabled = false;
+    tick();
+  });
+
   // ---- panel --------------------------------------------------------------
 
   const el = (tag, props = {}, kids = []) => {
@@ -222,6 +253,7 @@ export function initControl({ toast, refreshScreen }) {
   }
 
   function draw() {
+    drawFab();
     // Do not rebuild the panel while someone is typing in it.
     if (panel.contains(document.activeElement) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
       return;

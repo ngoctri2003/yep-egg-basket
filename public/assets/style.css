@@ -250,10 +250,10 @@ button {
 /* Admission ticket with the QR code */
 .ticket {
   position: fixed;
-  left: 12vw;
-  top: 54%;
-  transform: translateY(-50%) rotate(-2.5deg);
-  width: min(38vh, 26vw);
+  left: 5vw;
+  top: 57%;
+  transform: translateY(-50%) rotate(-2deg);
+  width: min(52vh, 38vw);
   z-index: 4;
   color: var(--ink);
   background:
@@ -267,11 +267,11 @@ button {
 .ticket-head {
   font-family: var(--serif);
   font-weight: 700;
-  font-size: 3.2vh;
+  font-size: 4.2vh;
   line-height: 1.15;
 }
 .ticket-sub {
-  font-size: 1.8vh;
+  font-size: 2.4vh;
   color: #7b5b2a;
   margin-top: 0.4vh;
 }
@@ -290,7 +290,7 @@ button {
 }
 .ticket-url {
   font-weight: 700;
-  font-size: 1.8vh;
+  font-size: 2.6vh;
   word-break: break-all;
 }
 .checkin-count {
@@ -517,6 +517,26 @@ button {
   opacity: 0.35;
   background: var(--gold, #e0b84e);
   border-radius: 0 12px 0 0;
+}
+.ctl-fab {
+  position: fixed;
+  right: 3vw;
+  bottom: 3vh;
+  z-index: 12;
+  padding: 1.6vh 3.4vh;
+  border: 0;
+  border-radius: 999px;
+  font: 700 clamp(18px, 2.6vh, 32px) var(--sans, inherit);
+  color: #2a1d14;
+  background: linear-gradient(180deg, var(--gold-light), var(--gold));
+  box-shadow: 0 1vh 3vh rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+.ctl-fab[data-mode='none'] {
+  display: none;
+}
+.ctl-fab:disabled {
+  opacity: 0.6;
 }
 .ctl-panel {
   position: fixed;
