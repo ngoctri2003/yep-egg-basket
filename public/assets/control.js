@@ -33,6 +33,26 @@ export function initControl({ toast, refreshScreen }) {
 
   // ---- server calls -------------------------------------------------------
 
+  // Runs a manual action once any refresh/autopilot cycle in progress has finished, so a click
+  // is never dropped and never races the autopilot.
+  async function exclusive(fn) {
+    const end = Date.now() + 15000;
+    while (busy && Date.now() < end) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    if (busy) {
+      return;
+    }
+    busy = true;
+    try {
+      await fn();
+    } catch {
+      /* already reported */
+    } finally {
+      busy = false;
+    }
+  }
+
   function lock() {
     pinVault.clear();
     pin = null;
@@ -168,15 +188,11 @@ export function initControl({ toast, refreshScreen }) {
       return;
     }
     const step = nextStep();
-    if (!step || busy) {
+    if (!step) {
       return;
     }
     fab.disabled = true;
-    try {
-      await step.run();
-    } catch {
-      /* reported */
-    }
+    await exclusive(() => nextStep()?.run());
     fab.disabled = false;
     tick();
   });
@@ -288,7 +304,7 @@ export function initControl({ toast, refreshScreen }) {
     panel.append(
       el('h2', { textContent: t('ctlTitle') }),
       el('p', { className: 'ctl-status', textContent: statusLine() }),
-      step ? btn(step.label, async () => { try { await step.run(); } catch { /* reported */ } tick(); }, 'btn') : '',
+      step ? btn(step.label, async () => { await exclusive(() => nextStep()?.run()); tick(); }, 'btn') : '',
       el('label', { className: 'ctl-row' }, [auto, ` ${t('ctlAuto')}`]),
       el('label', { className: 'ctl-row' }, [`${t('ctlSeconds')} `, secs]),
       el('div', { className: 'ctl-row' }, [
