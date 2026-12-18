@@ -14,6 +14,11 @@ export function initControl({ toast, refreshScreen }) {
   let pin = pinVault.load();
   let overview = null;
   let busy = false;
+  // Reset needs two presses (no browser dialog: it can be blocked and would stall the page).
+  let armed = null;
+  let armTimer = null;
+  let statusEl = null;
+  let stepEl = null;
 
   const timerEl = document.getElementById('roundTimer');
   const toggle = document.createElement('button');
@@ -274,6 +279,22 @@ export function initControl({ toast, refreshScreen }) {
     if (panel.contains(document.activeElement) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
       return;
     }
+    // Rebuilding the panel under the pointer drops clicks. Rebuild only when what it shows has
+    // changed, and while the pointer is over a panel of the same shape just refresh the text.
+    const step = pin ? nextStep() : null;
+    const key = pin ? JSON.stringify([step?.label || '', statusLine()]) : 'locked';
+    if (panel.dataset.key === key && panel.childElementCount) return;
+    const sameShape = panel.dataset.pinned === String(Boolean(pin)) && Boolean(stepEl) === Boolean(step);
+    if (pin && sameShape && statusEl && panel.childElementCount && panel.matches(':hover')) {
+      statusEl.textContent = statusLine();
+      if (stepEl && step) stepEl.textContent = step.label;
+      panel.dataset.key = key;
+      return;
+    }
+    panel.dataset.key = key;
+    panel.dataset.pinned = String(Boolean(pin));
+    statusEl = null;
+    stepEl = null;
     panel.replaceChildren();
     if (!pin) {
       const input = el('input', { type: 'password', autocomplete: 'off', placeholder: t('ctlPin') });
@@ -294,35 +315,51 @@ export function initControl({ toast, refreshScreen }) {
       panel.append(el('h2', { textContent: t('ctlTitle') }), form);
       return;
     }
-    const step = nextStep();
     const auto = el('input', { type: 'checkbox', checked: isOn('yep.auto') });
     auto.onchange = () => { store.set('yep.auto', auto.checked ? 'on' : 'off'); };
     const secs = el('input', { type: 'number', min: '10', step: '10', value: String(seconds()) });
     secs.onchange = () => { store.set('yep.roundSeconds', String(Math.max(10, Number(secs.value) || DEFAULT_SECONDS))); };
     const resetFrom = el('select', {}, [0, 1, 2, 3].map((n) => el('option', { value: String(n), textContent: n === 0 ? t('ctlResetCheckins') : t('ctlResetRound', { n }) })));
     const prizes = el('textarea', { spellcheck: false, placeholder: t('ctlPrizesHelp'), rows: 4 });
+    statusEl = el('p', { className: 'ctl-status', textContent: statusLine() });
+    stepEl = step ? btn(step.label, async () => { await exclusive(() => nextStep()?.run()); tick(); }, 'btn') : null;
+    const disarm = () => {
+      armed = null;
+      clearTimeout(armTimer);
+      if (resetBtn.isConnected) resetBtn.textContent = t('ctlReset');
+    };
+    resetFrom.onchange = disarm;
+    const resetBtn = btn(armed === null ? t('ctlReset') : t('ctlResetSure'), async () => {
+      const n = Number(resetFrom.value);
+      if (armed !== n) {
+        armed = n;
+        resetBtn.textContent = t('ctlResetSure');
+        toast(n === 0 ? t('ctlResetCheckinsConfirm') : t('ctlResetConfirm', { n }));
+        clearTimeout(armTimer);
+        armTimer = setTimeout(disarm, 6000);
+        return;
+      }
+      disarm();
+      await exclusive(async () => {
+        // Pause the autopilot first, otherwise it would draw the reset round again within seconds.
+        store.set('yep.auto', 'off');
+        await call('yep_admin_reset', { p_round: n });
+        for (let r = Math.max(n, 1); r <= 2; r++) store.remove(deadlineKey(r));
+        toast(t('ctlResetDone'));
+      });
+      // Force a rebuild so the auto checkbox shows its new state even with the pointer over the panel.
+      panel.dataset.key = '';
+      panel.dataset.pinned = '';
+      draw();
+      tick();
+    }, 'btn btn-danger');
     panel.append(
       el('h2', { textContent: t('ctlTitle') }),
-      el('p', { className: 'ctl-status', textContent: statusLine() }),
-      step ? btn(step.label, async () => { await exclusive(() => nextStep()?.run()); tick(); }, 'btn') : '',
+      statusEl,
+      stepEl || '',
       el('label', { className: 'ctl-row' }, [auto, ` ${t('ctlAuto')}`]),
       el('label', { className: 'ctl-row' }, [`${t('ctlSeconds')} `, secs]),
-      el('div', { className: 'ctl-row' }, [
-        resetFrom,
-        btn(t('ctlReset'), async () => {
-          const n = Number(resetFrom.value);
-          if (!window.confirm(n === 0 ? t('ctlResetCheckinsConfirm') : t('ctlResetConfirm', { n }))) return;
-          // Pause the autopilot first, otherwise it would draw the reset round again within seconds.
-          store.set('yep.auto', 'off');
-          try {
-            await call('yep_admin_reset', { p_round: n });
-            for (let r = Math.max(n, 1); r <= 2; r++) store.remove(deadlineKey(r));
-            toast(t('ctlAutoPaused'));
-          } catch { /* reported */ }
-          draw();
-          tick();
-        }, 'btn btn-danger'),
-      ]),
+      el('div', { className: 'ctl-row' }, [resetFrom, resetBtn]),
       el('div', { className: 'ctl-row' }, [
         btn(t('ctlExport'), () => overview && exportCsv()),
         btn(t('ctlLock'), lock),

@@ -86,6 +86,31 @@ check('final round opens on the LED by itself', true);
 await led.waitForTimeout(2500);
 await led.screenshot({ path: `${OUT}/03-final.png` });
 
+// Replay from scratch through the panel, with real mouse clicks and no browser dialog: the full wipe
+// works even though every round has results, needs two presses, and reopens check-in.
+let dialogs = 0;
+led.removeAllListeners('dialog');
+led.on('dialog', (d) => { dialogs++; d.dismiss(); });
+const panelOpen = await led.locator('.ctl-panel').evaluate((el) => !el.classList.contains('hidden'));
+if (!panelOpen) await led.keyboard.press('p');
+await led.waitForSelector('.ctl-panel:not(.hidden)');
+await led.locator('.ctl-panel select').selectOption('0');
+const resetBtn = led.locator('.ctl-panel button', { hasText: /^Đặt lại$/ });
+await resetBtn.click();
+await led.waitForTimeout(2500); // a few ticks pass between the two presses
+check('first press only asks for confirmation', (await api('yep_state')).rounds.some((r) => r.winners > 0));
+await led.locator('.ctl-panel button', { hasText: 'Bấm lần nữa để xoá' }).click();
+await waitFor('wiped', async () => {
+  const st = await api('yep_state');
+  return st.lobby.checkins === 0 && st.rounds.every((r) => r.winners === 0);
+});
+const after = await api('yep_state');
+check('full reset wipes check-ins and results after the final round opened', true);
+check('check-in is open again after the reset', after.lobby.status === 'checkin');
+check('reset uses no browser dialog', dialogs === 0);
+await led.waitForTimeout(5000);
+check('autopilot stays off after the reset', (await round(1)).status === 'idle' && !(await led.locator('.ctl-panel input[type=checkbox]').isChecked()));
+
 check('no console errors on the LED page', errors.length === 0, errors.slice(0, 3).join(' | '));
 await browser.close();
 process.exit(results.every(Boolean) ? 0 : 1);

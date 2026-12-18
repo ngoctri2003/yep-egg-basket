@@ -637,12 +637,11 @@ export function createMemoryBackend({ pin, data } = {}) {
         return err('ROUND_INVALID');
       }
       if (round === 0) {
-        if (db.results.length) {
-          return err('HAS_RESULTS');
-        }
+        // Wipes the whole event, even after draws; members and prizes stay.
+        db.eggs = [];
+        db.results = [];
         db.entries = [];
         db.checkins = [];
-        db.rounds[0] = { status: 'idle', updated_at: now() };
       } else {
         db.eggs = []; // every reset of rounds 1-3 also clears the final round
         db.results = db.results.filter((r) => r.round < round);
@@ -650,6 +649,10 @@ export function createMemoryBackend({ pin, data } = {}) {
       }
       for (let r = Math.max(round, 1); r <= 3; r++) {
         db.rounds[r] = { status: 'idle', updated_at: now() };
+      }
+      // Drawing round 2 closes check-in, so resetting round 0, 1 or 2 reopens it.
+      if (round <= 2) {
+        db.rounds[0] = { status: 'checkin', updated_at: now() };
       }
       return { ok: true };
     },

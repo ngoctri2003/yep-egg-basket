@@ -347,10 +347,10 @@ test('replacing a round 1 winner works only before round 2 is drawn', async () =
   });
 });
 
-test('reset clears a round and every later round; check-ins only before any draw', async () => {
+test('reset clears a round and every later round, keeps check-ins, and reopens check-in', async () => {
   const { rpc } = await setup();
   await playRounds(rpc, 38);
-  assert.deepEqual(await rpc('yep_admin_reset', { p_pin: PIN, p_round: 0 }), { error: 'HAS_RESULTS' });
+  assert.equal((await rpc('yep_state')).lobby.status, 'closed');
   assert.deepEqual(await rpc('yep_admin_reset', { p_pin: PIN, p_round: 2 }), { ok: true });
   let state = await rpc('yep_state');
   assert.deepEqual(
@@ -361,11 +361,18 @@ test('reset clears a round and every later round; check-ins only before any draw
       [3, 'idle', 0, 0],
     ],
   );
+  assert.equal(state.lobby.status, 'checkin');
   assert.deepEqual(await rpc('yep_admin_reset', { p_pin: PIN, p_round: 1 }), { ok: true });
+  state = await rpc('yep_state');
+  assert.equal(state.lobby.checkins, 38);
+  assert.equal(state.lobby.status, 'checkin');
+  assert.ok(state.rounds.every((r) => r.status === 'idle' && r.winners === 0));
+  // Round 0 wipes everything, even though draws already happened.
+  await rpc('yep_admin_draw', { p_pin: PIN, p_round: 1, p_source: 'checkin' });
   assert.deepEqual(await rpc('yep_admin_reset', { p_pin: PIN, p_round: 0 }), { ok: true });
   state = await rpc('yep_state');
   assert.equal(state.lobby.checkins, 0);
-  assert.equal(state.lobby.status, 'idle');
+  assert.equal(state.lobby.status, 'checkin');
   assert.ok(state.rounds.every((r) => r.status === 'idle' && r.winners === 0));
   assert.deepEqual(
     await rpc('yep_admin_import', { p_pin: PIN, p_members: null, p_prizes: [{ round: 1, name: 'x' }] }),
@@ -462,4 +469,17 @@ test('pool smaller than prizes draws as many as possible', async () => {
   assert.equal(draw.prizes, 15);
   const r2 = await rpc('yep_admin_draw', { p_pin: PIN, p_round: 2, p_source: 'checkin' });
   assert.equal(r2.error, 'EMPTY_POOL');
+});
+
+test('full reset after the whole event lets everyone check in and play again', async () => {
+  const { rpc } = await setup();
+  await playRounds(rpc, 38);
+  assert.deepEqual(await rpc('yep_admin_reset', { p_pin: PIN, p_round: 0 }), { ok: true });
+  const state = await rpc('yep_state');
+  assert.equal(state.lobby.status, 'checkin');
+  assert.equal(state.lobby.checkins, 0);
+  const overview = await rpc('yep_admin_overview', { p_pin: PIN });
+  assert.equal(overview.results.length, 0);
+  assert.ok(overview.prizes.length > 0, 'prizes are kept');
+  assert.ok(overview.members.length > 0, 'members are kept');
 });
