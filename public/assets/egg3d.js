@@ -140,22 +140,76 @@ function eggHalves() {
   return sharedHalves;
 }
 
-export const SHELL_COLORS = ['#fff3df', '#ffe9c7', '#fde2cf', '#fff8ec', '#f6dcc0'];
+// Pastel shells: cream, blush, butter, mint and apricot, so a row of eggs looks festive from the back of the hall.
+export const SHELL_COLORS = ['#fff0d2', '#ffd6d6', '#fff0a8', '#d4f0dc', '#ffd9b3'];
+
+// Canvas row (0 = top of the egg, 1 = bottom) for a height on the egg. The lathe UVs are uniform in the profile angle.
+function shellRow(y) {
+  const theta = Math.acos(Math.max(-1, Math.min(1, -y / 1.3)));
+  return 1 - theta / Math.PI;
+}
+
+// Gold Art-Deco band around the lower third: two fine lines with a row of diamonds between them.
+// It stays visible on the bottom shell after the egg opens. Vertical texels are about 1.5x taller than
+// horizontal ones at this height, so diamonds are drawn squashed to look square on the egg.
+function paintBand(ctx, w, h) {
+  const k = w / 1024;
+  const yc = shellRow(EGG_BOTTOM + EGG_HEIGHT * 0.3) * h;
+  const gold = (y0, y1) => {
+    const g = ctx.createLinearGradient(0, y0, 0, y1);
+    g.addColorStop(0, '#b3801f');
+    g.addColorStop(0.5, '#f7dc86');
+    g.addColorStop(1, '#a8741a');
+    return g;
+  };
+  for (const dy of [-30, 30]) {
+    ctx.fillStyle = gold(yc + (dy - 4) * k, yc + (dy + 4) * k);
+    ctx.fillRect(0, yc + (dy - 4) * k, w, 8 * k);
+  }
+  const count = 24;
+  const halfW = 16 * k;
+  const halfH = halfW / 1.55;
+  ctx.fillStyle = gold(yc - halfH, yc + halfH);
+  for (let i = 0; i < count; i++) {
+    const x = ((i + 0.5) / count) * w;
+    ctx.beginPath();
+    ctx.moveTo(x, yc - halfH);
+    ctx.lineTo(x + halfW, yc);
+    ctx.lineTo(x, yc + halfH);
+    ctx.lineTo(x - halfW, yc);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
 
 function paintShell(ctx, w, h, color, seed) {
-  ctx.fillStyle = color;
-  ctx.fillRect(0, 0, w, h);
+  const k = w / 1024;
   let s = seed;
   const rand = () => {
     s = (s * 16807) % 2147483647;
     return (s - 1) / 2147483646;
   };
-  for (let i = 0; i < 260; i++) {
-    ctx.fillStyle = `rgba(150, 100, 60, ${0.05 + rand() * 0.1})`;
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, w, h);
+  // Soft vertical shading: a pearly top fading into a warmer, slightly deeper base.
+  const shade = ctx.createLinearGradient(0, 0, 0, h);
+  shade.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
+  shade.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
+  shade.addColorStop(1, 'rgba(235, 160, 90, 0.28)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, w, h);
+  // Fine grain, then larger brown freckles like a real free-range egg.
+  for (let i = 0; i < 500 * k + 150; i++) {
+    ctx.fillStyle = `rgba(120, 80, 40, ${0.03 + rand() * 0.05})`;
+    ctx.fillRect(rand() * w, rand() * h, Math.max(1, 1.5 * k), Math.max(1, 1.5 * k));
+  }
+  for (let i = 0; i < 220 * k + 90; i++) {
+    ctx.fillStyle = `rgba(150, 100, 60, ${0.08 + rand() * 0.14})`;
     ctx.beginPath();
-    ctx.arc(rand() * w, rand() * h, 0.6 + rand() * 2.2, 0, Math.PI * 2);
+    ctx.ellipse(rand() * w, rand() * h, (0.7 + rand() * 2.4) * Math.max(k, 0.6), (0.6 + rand() * 1.8) * Math.max(k, 0.6), rand() * Math.PI, 0, Math.PI * 2);
     ctx.fill();
   }
+  paintBand(ctx, w, h);
 }
 
 const plainMaterials = new Map();
@@ -168,7 +222,7 @@ export function plainEggMaterial(index = 0) {
     paintShell(canvas.getContext('2d'), 256, 128, SHELL_COLORS[key], 1000 + key * 77);
     const map = new THREE.CanvasTexture(canvas);
     map.colorSpace = THREE.SRGBColorSpace;
-    plainMaterials.set(key, new THREE.MeshStandardMaterial({ map, roughness: 0.5, metalness: 0 }));
+    plainMaterials.set(key, new THREE.MeshPhysicalMaterial({ map, roughness: 0.42, clearcoat: 0.5, clearcoatRoughness: 0.3 }));
   }
   return plainMaterials.get(key);
 }
@@ -195,9 +249,12 @@ export class Egg {
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.anisotropy = 4;
 
-    this.material = new THREE.MeshStandardMaterial({
+    // A light clearcoat gives the shell a porcelain-like sheen under the stage lights.
+    this.material = new THREE.MeshPhysicalMaterial({
       map: this.texture,
-      roughness: 0.45,
+      roughness: 0.4,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.28,
       side: THREE.DoubleSide,
     });
     this.whole = new THREE.Mesh(eggGeometry(), this.material);
