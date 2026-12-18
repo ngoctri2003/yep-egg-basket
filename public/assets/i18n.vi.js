@@ -27,6 +27,7 @@ export const STRINGS = {
   // LED page controls (hidden, press P)
   ctlTitle: 'Điều khiển',
   ctlFinishHint: 'Các quả chưa đập sẽ tự mở, rồi lượt sau tự bắt đầu',
+  ctlAutoPaused: 'Đã đặt lại và tạm tắt tự động. Bật lại "Tự động chuyển lượt" khi sẵn sàng.',
   ctlFabUnlock: 'Mở điều khiển (nhập PIN)',
   ctlPin: 'Mã PIN điều khiển',
   ctlUnlock: 'Mở khoá',

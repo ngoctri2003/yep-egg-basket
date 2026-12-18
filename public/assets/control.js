@@ -312,10 +312,14 @@ export function initControl({ toast, refreshScreen }) {
         btn(t('ctlReset'), async () => {
           const n = Number(resetFrom.value);
           if (!window.confirm(n === 0 ? t('ctlResetCheckinsConfirm') : t('ctlResetConfirm', { n }))) return;
+          // Pause the autopilot first, otherwise it would draw the reset round again within seconds.
+          store.set('yep.auto', 'off');
           try {
             await call('yep_admin_reset', { p_round: n });
             for (let r = Math.max(n, 1); r <= 2; r++) store.remove(deadlineKey(r));
+            toast(t('ctlAutoPaused'));
           } catch { /* reported */ }
+          draw();
           tick();
         }, 'btn btn-danger'),
       ]),
