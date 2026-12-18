@@ -329,63 +329,235 @@ export class Egg {
 // Chick
 // ---------------------------------------------------------------------------
 
-export function createChick() {
-  const g = new THREE.Group();
-  const yellow = new THREE.MeshStandardMaterial({ color: 0xffd43b, roughness: 0.75 });
-  const orange = new THREE.MeshStandardMaterial({ color: 0xff8a1f, roughness: 0.5 });
-  const black = new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.2 });
-  const white = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const pink = new THREE.MeshStandardMaterial({ color: 0xff9aa2, roughness: 0.8 });
+// Shared geometry and materials: every chick reuses them, so a stage full of chicks costs the GPU about the same as one.
+// The body is one big soft ellipsoid (head and body merged), the "mochi" proportions that read as cute from far away.
+const BODY = { y: 0.82, rx: 0.7, ry: 0.74, rz: 0.67 };
+let chickKit = null;
 
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.62, 32, 24), yellow);
-  body.scale.set(1, 0.92, 0.95);
-  body.position.y = 0.55;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.44, 32, 24), yellow);
-  head.position.set(0, 1.3, 0.06);
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.24, 16), orange);
-  beak.rotation.x = Math.PI / 2;
-  beak.position.set(0, 1.24, 0.52);
+// Point and outward normal on the body surface for a direction (yaw around Y, pitch above the equator).
+function chickSurface(yaw, pitch, push = 0) {
+  const dx = Math.sin(yaw) * Math.cos(pitch);
+  const dy = Math.sin(pitch);
+  const dz = Math.cos(yaw) * Math.cos(pitch);
+  const normal = new THREE.Vector3(dx / BODY.rx, dy / BODY.ry, dz / BODY.rz).normalize();
+  const point = new THREE.Vector3(BODY.rx * dx, BODY.y + BODY.ry * dy, BODY.rz * dz).addScaledVector(normal, push);
+  return { point, normal };
+}
+
+function getChickKit() {
+  if (chickKit) return chickKit;
+
+  // Body with a baked colour gradient: warm yellow on the back, pale cream on the belly.
+  const body = new THREE.SphereGeometry(1, 56, 40);
+  body.scale(BODY.rx, BODY.ry, BODY.rz);
+  body.translate(0, BODY.y, 0);
+  const normals = body.attributes.normal;
+  const colors = new Float32Array(normals.count * 3);
+  const back = new THREE.Color(0xffc21f);
+  const belly = new THREE.Color(0xffec8a);
+  const mix = new THREE.Color();
+  const bellyDir = new THREE.Vector3(0, -0.35, 1).normalize();
+  const n = new THREE.Vector3();
+  for (let i = 0; i < normals.count; i++) {
+    n.fromBufferAttribute(normals, i);
+    const w = THREE.MathUtils.smoothstep(n.dot(bellyDir), 0.3, 0.95);
+    mix.copy(back).lerp(belly, w * 0.9);
+    colors.set([mix.r, mix.g, mix.b], i * 3);
+  }
+  body.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+  // Velvety "down" look: sheen lights the silhouette softly instead of a plastic highlight.
+  const fluff = (color, extra = {}) =>
+    new THREE.MeshPhysicalMaterial({
+      color,
+      roughness: 0.85,
+      sheen: 1,
+      sheenRoughness: 0.55,
+      sheenColor: new THREE.Color(0xfff2b0),
+      // A faint warm glow keeps the shaded side golden instead of muddy.
+      emissive: new THREE.Color(0xffa800),
+      emissiveIntensity: 0.14,
+      ...extra,
+    });
+
+  chickKit = {
+    sphere: new THREE.SphereGeometry(1, 24, 18),
+    leg: new THREE.CylinderGeometry(0.036, 0.036, 0.16, 10),
+    body,
+    bodyMat: fluff(0xffffff, { vertexColors: true }),
+    downMat: fluff(0xffc62a),
+    wingMat: fluff(0xf5b320),
+    beakMat: new THREE.MeshStandardMaterial({ color: 0xff9a1a, roughness: 0.45 }),
+    beakLowMat: new THREE.MeshStandardMaterial({ color: 0xe8791a, roughness: 0.5 }),
+    feetMat: new THREE.MeshStandardMaterial({ color: 0xf58a1f, roughness: 0.55 }),
+    eyeMat: new THREE.MeshStandardMaterial({ color: 0x1a0f0c, roughness: 0.1 }),
+    shineMat: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    blushMat: new THREE.MeshStandardMaterial({ color: 0xff7d98, roughness: 0.9 }),
+  };
+  return chickKit;
+}
+
+export function createChick() {
+  const kit = getChickKit();
+  const g = new THREE.Group();
+  // The rig carries the idle animation, so callers can keep tweening the outer group's scale and position.
+  const rig = new THREE.Group();
+  g.add(rig);
+  rig.position.y = -0.09;
+  const forward = new THREE.Vector3(0, 0, 1);
+
+  const part = (geo, mat, sx = 1, sy = 1, sz = 1) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.scale.set(sx, sy, sz);
+    return m;
+  };
+  // Stands an object on the body surface, facing outward.
+  const onBody = (obj, yaw, pitch, push = 0) => {
+    const s = chickSurface(yaw, pitch, push);
+    obj.position.copy(s.point);
+    obj.quaternion.setFromUnitVectors(forward, s.normal);
+    return obj;
+  };
+
+  rig.add(new THREE.Mesh(kit.body, kit.bodyMat));
+
+  const tail = part(kit.sphere, kit.downMat, 0.13, 0.09, 0.2);
+  tail.position.set(0, 0.6, -0.64);
+  tail.rotation.x = 0.5;
+  rig.add(tail);
+
+  // Big, wide-set glossy eyes: flattened so they sit on the face like stickers, each with two highlights.
   const eyes = [-1, 1].map((side) => {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.065, 16, 12), black);
-    eye.position.set(side * 0.16, 1.4, 0.38);
-    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), white);
-    shine.position.set(side * 0.16 + 0.02, 1.43, 0.44);
-    return [eye, shine];
+    const eye = new THREE.Group();
+    eye.add(part(kit.sphere, kit.eyeMat, 0.105, 0.125, 0.06));
+    const shine = part(kit.sphere, kit.shineMat, 0.034, 0.034, 0.02);
+    shine.position.set(0.035, 0.05, 0.05);
+    const glint = part(kit.sphere, kit.shineMat, 0.016, 0.016, 0.01);
+    glint.position.set(-0.035, -0.045, 0.05);
+    eye.add(shine, glint);
+    rig.add(onBody(eye, side * 0.5, 0.12));
+    return eye;
   });
+
   const cheeks = [-1, 1].map((side) => {
-    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), pink);
-    cheek.scale.set(1, 0.6, 0.4);
-    cheek.position.set(side * 0.28, 1.22, 0.34);
+    const cheek = part(kit.sphere, kit.blushMat, 0.1, 0.06, 0.03);
+    rig.add(onBody(cheek, side * 0.72, -0.1, -0.004));
     return cheek;
   });
+
+  // Small two-part beak; the lower half opens for a little "peep".
+  const beak = new THREE.Group();
+  beak.position.copy(chickSurface(0, -0.1, 0.01).point);
+  beak.position.z -= 0.04;
+  const upper = part(kit.sphere, kit.beakMat, 0.105, 0.05, 0.09);
+  upper.position.set(0, 0.01, 0.07);
+  const lowerPivot = new THREE.Group();
+  lowerPivot.position.set(0, -0.005, 0);
+  const lower = part(kit.sphere, kit.beakLowMat, 0.075, 0.036, 0.07);
+  lower.position.set(0, -0.022, 0.06);
+  lowerPivot.add(lower);
+  beak.add(upper, lowerPivot);
+  rig.add(beak);
+
+  // Stubby wings hinged at the shoulder so they can flutter.
   const wings = [-1, 1].map((side) => {
-    const wing = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), yellow);
-    wing.scale.set(0.45, 0.85, 0.7);
-    wing.position.set(side * 0.6, 0.62, 0);
-    wing.rotation.z = side * 0.5;
-    return wing;
-  });
-  const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.26, 12), yellow);
-  tuft.position.set(0, 1.8, 0.02);
-  tuft.rotation.z = 0.3;
-  const feet = [-1, 1].map((side) => {
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.26), orange);
-    foot.position.set(side * 0.22, 0.03, 0.18);
-    return foot;
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 0.6, 1.0, 0.02);
+    const wing = part(kit.sphere, kit.wingMat, 0.1, 0.25, 0.21);
+    wing.position.set(side * 0.05, -0.2, 0);
+    pivot.add(wing);
+    pivot.rotation.z = side * 0.1;
+    rig.add(pivot);
+    return pivot;
   });
 
-  g.add(body, head, beak, ...eyes.flat(), ...cheeks, ...wings, tuft, ...feet);
-  g.userData.wings = wings;
-  g.userData.time = Math.random() * 5;
+  // Three-feather head tuft.
+  const tufts = [
+    [-0.5, 0.16, -0.05],
+    [0, 0.21, 0],
+    [0.5, 0.16, 0.05],
+  ].map(([angle, length, x]) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, 1.5, 0.1);
+    const feather = part(kit.sphere, kit.downMat, 0.05, length, 0.045);
+    feather.position.y = length * 0.85;
+    pivot.add(feather);
+    pivot.rotation.set(0.2, 0, angle);
+    pivot.userData.base = angle;
+    rig.add(pivot);
+    return pivot;
+  });
+
+  // Short legs with three toes each.
+  [-1, 1].forEach((side) => {
+    const foot = new THREE.Group();
+    foot.position.set(side * 0.2, 0, 0.1);
+    const leg = new THREE.Mesh(kit.leg, kit.feetMat);
+    leg.position.y = 0.09;
+    foot.add(leg);
+    [-0.5, 0, 0.5].forEach((angle) => {
+      const toe = part(kit.sphere, kit.feetMat, 0.035, 0.022, 0.1);
+      toe.position.set(Math.sin(angle) * 0.07, 0.022, Math.cos(angle) * 0.07 + 0.02);
+      toe.rotation.y = angle;
+      foot.add(toe);
+    });
+    rig.add(foot);
+  });
+
+  g.userData = {
+    rig,
+    wings,
+    eyes,
+    cheeks,
+    tufts,
+    lowerBeak: lowerPivot,
+    time: Math.random() * 5,
+    blinkIn: 1.5 + Math.random() * 2.5,
+    blinking: 0,
+  };
   return g;
 }
 
+const BLINK_SECONDS = 0.14;
+// The chick stands slightly sunk so its feet nestle inside the broken shell instead of hovering over the rim.
+const CHICK_SINK = -0.09;
+
+// Idle life: breathing, looking around, a small hop, wing flutter, blinking, a peep and a swaying tuft.
 export function updateChick(chick, dt) {
-  chick.userData.time += dt;
-  const t = chick.userData.time;
-  chick.userData.wings.forEach((wing, i) => {
-    const side = i === 0 ? -1 : 1;
-    wing.rotation.z = side * (0.5 + Math.max(0, Math.sin(t * 14)) * 0.5);
+  const d = chick.userData;
+  d.time += dt;
+  const t = d.time;
+
+  const breathe = Math.sin(t * 2.6) * 0.018;
+  d.rig.scale.set(1 - breathe * 0.5, 1 + breathe, 1 - breathe * 0.5);
+  d.rig.rotation.y = Math.sin(t * 0.7) * 0.14;
+  d.rig.rotation.z = Math.sin(t * 1.9) * 0.035;
+  const hop = (t % 2.8) / 0.5;
+  d.rig.position.y = CHICK_SINK + (hop < 1 ? Math.sin(hop * Math.PI) * 0.08 : 0);
+
+  const burst = Math.max(0, Math.sin(t * 1.1)) ** 4;
+  const flap = 0.1 + (Math.sin(t * 16) * 0.5 + 0.5) * (0.12 + burst * 0.55);
+  d.wings.forEach((wing, i) => {
+    wing.rotation.z = (i === 0 ? -1 : 1) * flap;
+  });
+
+  d.blinkIn -= dt;
+  if (d.blinkIn <= 0) {
+    d.blinking = BLINK_SECONDS;
+    d.blinkIn = 2 + Math.random() * 3;
+  }
+  let closed = 0;
+  if (d.blinking > 0) {
+    d.blinking = Math.max(0, d.blinking - dt);
+    closed = Math.sin((1 - d.blinking / BLINK_SECONDS) * Math.PI);
+  }
+  d.eyes.forEach((eye) => {
+    eye.scale.y = 1 - 0.9 * closed;
+  });
+
+  d.lowerBeak.rotation.x = Math.max(0, Math.sin(t * 3.1)) ** 8 * 0.35;
+  d.tufts.forEach((tuft, i) => {
+    tuft.rotation.z = tuft.userData.base + Math.sin(t * 3 + i) * 0.08;
   });
 }
 
