@@ -483,3 +483,14 @@ test('full reset after the whole event lets everyone check in and play again', a
   assert.ok(overview.prizes.length > 0, 'prizes are kept');
   assert.ok(overview.members.length > 0, 'members are kept');
 });
+
+// Supabase runs API requests with the safeupdate extension: a DELETE or UPDATE without WHERE is
+// rejected with HTTP 400, even inside a security definer function. Neither PGlite nor the SQL editor
+// enforce this, so guard it statically.
+test('schema.sql: every DELETE and UPDATE has a WHERE clause (safeupdate)', { skip: BACKEND === 'memory' }, async () => {
+  const sql = (await readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8')).replace(/--[^\n]*/g, '');
+  const bad = [...sql.matchAll(/\b(delete\s+from\s+\w+|update\s+\w+\s+set\b)[^;]*;/gis)]
+    .filter((m) => !/\bwhere\b/i.test(m[0]))
+    .map((m) => m[0].slice(0, 60));
+  assert.deepEqual(bad, []);
+});
