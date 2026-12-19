@@ -861,6 +861,107 @@ button {
   padding: 8px;
 }
 
+/* ------------------------------------------------------------------ Prize reveal (phone) */
+.reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, rgba(58, 30, 8, 0.94), rgba(6, 4, 3, 0.98) 70%);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.reveal.on {
+  opacity: 1;
+}
+.reveal.leaving {
+  opacity: 0;
+  transition: opacity 0.55s ease 0.3s;
+}
+.reveal .rays {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 190vmax;
+  height: 190vmax;
+  margin: -95vmax 0 0 -95vmax;
+  background: repeating-conic-gradient(rgba(244, 204, 112, 0.28) 0 6deg, transparent 6deg 18deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0, rgba(0, 0, 0, 0.5) 12%, transparent 42%);
+  mask-image: radial-gradient(circle, #000 0, rgba(0, 0, 0, 0.5) 12%, transparent 42%);
+  animation: reveal-spin 22s linear infinite;
+}
+.reveal .box {
+  position: relative;
+  max-width: 94vw;
+  padding: 0 14px;
+  text-align: center;
+  color: var(--ivory);
+  transition: transform 0.75s cubic-bezier(0.5, 0, 0.2, 1);
+  animation: reveal-pop 1s cubic-bezier(0.2, 1.2, 0.3, 1) backwards;
+}
+.reveal .r-lbl {
+  font-weight: 700;
+  font-size: clamp(18px, 5.4vw, 26px);
+  color: #ffd978;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.7);
+  animation: reveal-fade 0.7s ease 0.25s both;
+}
+.reveal .r-prize {
+  margin-top: 10px;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: clamp(46px, 16vw, 84px);
+  line-height: 1.08;
+  background: linear-gradient(180deg, #fff6cf 10%, #f6c555 55%, #b97d1c);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 18px rgba(255, 190, 70, 0.55));
+  animation: reveal-glow 1.8s ease-in-out 1s infinite alternate;
+}
+.reveal .r-who {
+  margin-top: 16px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(20px, 6vw, 30px);
+  animation: reveal-fade 0.7s ease 0.7s both;
+}
+.award.pending {
+  visibility: hidden;
+  animation: none;
+}
+@keyframes reveal-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes reveal-pop {
+  0% {
+    transform: scale(0.15);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes reveal-fade {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes reveal-glow {
+  to {
+    filter: drop-shadow(0 6px 30px rgba(255, 205, 100, 0.95));
+  }
+}
+
 /* ------------------------------------------------------------------ Operator */
 
 .admin {

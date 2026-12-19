@@ -43,6 +43,11 @@ const els = {
   prizeLabel: $('prizeLabel'),
   prizeName: $('prizeName'),
   prizeWho: $('prizeWho'),
+  reveal: $('reveal'),
+  revealBox: $('revealBox'),
+  revealLabel: $('revealLabel'),
+  revealPrize: $('revealPrize'),
+  revealWho: $('revealWho'),
   resultNote: $('resultNote'),
   loseMsg: $('loseMsg'),
   notMe: $('notMe'),
@@ -210,8 +215,89 @@ function showResult(outcome, animate) {
   els.prizeName.textContent = outcome.kind === 'final' ? t('phoneFinalName') : outcome.prize || '';
   els.prizeWho.textContent = outcome.name || '';
   els.resultNote.textContent = t(outcome.noteKey);
+  endReveal(true);
   show('result', roundTitle(outcome.round));
+  if (animate && happy) {
+    celebrate(outcome);
+  }
 }
+
+// ---- Prize reveal: the prize fills the screen with rays and fireworks, then shrinks into its card.
+const GOLDS = ['#ffd978', '#f2b73f', '#fff3c4', '#e24a5a', '#ffffff'];
+let revealTimers = [];
+let fireworkTimer = null;
+
+function endReveal(immediate) {
+  revealTimers.forEach(clearTimeout);
+  revealTimers = [];
+  clearInterval(fireworkTimer);
+  fireworkTimer = null;
+  els.prizeCard.classList.remove('pending');
+  els.reveal.classList.remove('on', 'leaving');
+  els.revealBox.style.transform = '';
+  if (immediate) {
+    els.reveal.classList.add('hidden');
+  }
+}
+
+function firework() {
+  confetti({
+    particleCount: 70,
+    startVelocity: 28,
+    spread: 360,
+    gravity: 0.7,
+    ticks: 110,
+    scalar: 0.8,
+    shapes: ['circle'],
+    colors: GOLDS,
+    origin: { x: 0.12 + Math.random() * 0.76, y: 0.12 + Math.random() * 0.38 },
+    zIndex: 120,
+    disableForReducedMotion: true,
+  });
+}
+
+function celebrate(outcome) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    return;
+  }
+  els.revealLabel.textContent = els.prizeLabel.textContent;
+  els.revealPrize.textContent = els.prizeName.textContent;
+  els.revealWho.textContent = outcome.name || '';
+  els.prizeCard.classList.add('pending');
+  els.reveal.classList.remove('hidden');
+  void els.reveal.offsetWidth;
+  els.reveal.classList.add('on');
+  firework();
+  let bursts = 0;
+  fireworkTimer = setInterval(() => {
+    firework();
+    if (++bursts >= 8) {
+      clearInterval(fireworkTimer);
+    }
+  }, 380);
+  if (navigator.vibrate) {
+    navigator.vibrate([60, 40, 60]);
+  }
+  revealTimers.push(setTimeout(shrinkReveal, 4200));
+}
+
+// Fly the big prize toward its card, then fade the overlay out and show the card.
+function shrinkReveal() {
+  if (els.reveal.classList.contains('hidden')) {
+    return;
+  }
+  clearInterval(fireworkTimer);
+  const box = els.revealBox.getBoundingClientRect();
+  const card = els.prizeCard.getBoundingClientRect();
+  const dx = card.left + card.width / 2 - (box.left + box.width / 2);
+  const dy = card.top + card.height / 2 - (box.top + box.height / 2);
+  const scale = Math.min(1, (card.width * 0.8) / box.width);
+  els.reveal.classList.add('leaving');
+  els.revealBox.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
+  revealTimers.push(setTimeout(() => els.prizeCard.classList.remove('pending'), 450));
+  revealTimers.push(setTimeout(() => endReveal(true), 900));
+}
+els.reveal.addEventListener('click', shrinkReveal);
 
 // Decides what this player sees, from yep_my.
 function outcomeOf(my) {
