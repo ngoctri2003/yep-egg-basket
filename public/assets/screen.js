@@ -88,7 +88,7 @@ scene.add(stagePlatform);
 
 const slots = basketSlots();
 const pileEggs = slots.map((slot, i) => {
-  const mesh = new THREE.Mesh(pileEggGeometry(), plainEggMaterial(i));
+  const mesh = new THREE.Mesh(pileEggGeometry(), plainEggMaterial(i * 5 + 3));
   mesh.scale.setScalar(slot.s);
   mesh.position.set(slot.x, slot.y, slot.z);
   mesh.rotation.set(slot.rx, slot.ry, slot.rz);

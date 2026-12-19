@@ -17,6 +17,7 @@ import {
   tickTweens,
   ease,
   lerp,
+  SHELL_COLORS,
 } from './egg3d.js';
 import { rpc, store, ApiError } from './api.js';
 import { t, applyI18n, roundTitle, errorText } from './i18n.vi.js';
@@ -78,12 +79,22 @@ scene.add(pedestal);
 let egg = null;
 let chick = null;
 
+// Every player keeps one shell colour for the whole event, derived from their check-in token.
+function playerColor() {
+  const token = store.get(TOKEN_KEY) || '';
+  let h = 0;
+  for (let i = 0; i < token.length; i++) {
+    h = (h * 31 + token.charCodeAt(i)) >>> 0;
+  }
+  return h % SHELL_COLORS.length;
+}
+
 function freshEgg(seed) {
   if (egg) {
     scene.remove(egg.group);
     egg.dispose();
   }
-  egg = new Egg({ colorIndex: seed % 5, seed: 7 + seed });
+  egg = new Egg({ colorIndex: playerColor(), seed: 7 + seed });
   egg.group.position.y = 0.3;
   scene.add(egg.group);
   chick = null;

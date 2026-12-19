@@ -140,8 +140,10 @@ function eggHalves() {
   return sharedHalves;
 }
 
-// Pastel shells: cream, blush, butter, mint and apricot, so a row of eggs looks festive from the back of the hall.
-export const SHELL_COLORS = ['#fff0d2', '#ffd6d6', '#fff0a8', '#d4f0dc', '#ffd9b3'];
+// Jewel-toned shells (red, blue, purple, yellow, green, orange, pink, teal) so every player gets an egg of their own
+// colour and the pile in the basket reads as a mix from the back of the hall. The gold band suits all of them.
+export const SHELL_COLORS = ['#e5404f', '#3a78e0', '#8a55d8', '#f6c428', '#34b57a', '#f28a30', '#ec78b2', '#31b5c8'];
+export const SHELL_NAMES = ['red', 'blue', 'purple', 'yellow', 'green', 'orange', 'pink', 'teal'];
 
 // Canvas row (0 = top of the egg, 1 = bottom) for a height on the egg. The lathe UVs are uniform in the profile angle.
 function shellRow(y) {
@@ -193,9 +195,9 @@ function paintShell(ctx, w, h, color, seed) {
   ctx.fillRect(0, 0, w, h);
   // Soft vertical shading: a pearly top fading into a warmer, slightly deeper base.
   const shade = ctx.createLinearGradient(0, 0, 0, h);
-  shade.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
+  shade.addColorStop(0, 'rgba(255, 255, 255, 0.28)');
   shade.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
-  shade.addColorStop(1, 'rgba(235, 160, 90, 0.28)');
+  shade.addColorStop(1, 'rgba(0, 0, 0, 0.22)');
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, w, h);
   // Fine grain, then larger brown freckles like a real free-range egg.
