@@ -342,7 +342,7 @@ function buildStage(eggs) {
     egg.wobble = 0.7;
     scene.add(egg.group);
     const entry = { egg, ...stageLabel(), slot: data.slot, revealed: false, chick: null };
-    entry.label.style.width = `${Math.min(11.5, 68 / n)}vw`;
+    entry.label.style.width = `${Math.min(11.5, 74 / n)}vw`;
       stageEntries.push(entry);
     syncStageEntry(entry, data, false);
   });
@@ -509,7 +509,7 @@ function placeStageLabels() {
     entry.label.style.left = `${((labelAnchor.x + 1) / 2) * w}px`;
     entry.label.style.top = `${((1 - labelAnchor.y) / 2) * h}px`;
     // Above the chick's head: egg top is about 1.3 units at scale 1, the chick rises ~1 more.
-    labelAnchor.set(entry.egg.group.position.x, entry.egg.group.position.y + entry.egg.group.scale.y * 2.45, entry.egg.group.position.z);
+    labelAnchor.set(entry.egg.group.position.x, entry.egg.group.position.y + entry.egg.group.scale.y * 3.0, entry.egg.group.position.z);
     labelAnchor.project(camera);
     entry.top.style.left = `${((labelAnchor.x + 1) / 2) * w}px`;
     entry.top.style.top = `${((1 - labelAnchor.y) / 2) * h}px`;
