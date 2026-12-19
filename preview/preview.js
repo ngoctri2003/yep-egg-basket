@@ -81,7 +81,7 @@ async function boot() {
   window.yepBackend = { rpc };
   try {
     // The LED page's hidden controls read the PIN from localStorage, which the frames share.
-    localStorage.setItem('yep.pin', JSON.stringify({ pin: PREVIEW_PIN, exp: Date.now() + 12 * 3600 * 1000 }));
+    localStorage.setItem('yep.pin', JSON.stringify({ pin: PREVIEW_PIN }));
   } catch {
     /* the tester types the PIN in the LED page's controls (key P) */
   }

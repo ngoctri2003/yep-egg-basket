@@ -26,12 +26,13 @@ export const STRINGS = {
 
   // LED page controls (hidden, press P)
   ctlTitle: 'Điều khiển',
+  ctlTab: 'Điều khiển',
   ctlFinishHint: 'Các quả chưa đập sẽ tự mở, rồi lượt sau tự bắt đầu',
   ctlFabUnlock: 'Mở điều khiển (nhập PIN)',
   ctlPin: 'Mã PIN điều khiển',
   ctlUnlock: 'Mở khoá',
   ctlUnlocked: 'Đã mở khoá điều khiển',
-  ctlLock: 'Khoá lại',
+  ctlLock: 'Đăng xuất (xoá PIN)',
   ctlAuto: 'Tự động chuyển lượt',
   ctlSeconds: 'Thời gian mỗi lượt (giây)',
   ctlStartRound: 'Bắt đầu lượt {n}',

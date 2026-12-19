@@ -111,6 +111,30 @@ check('reset uses no browser dialog', dialogs === 0);
 await led.waitForTimeout(5000);
 check('autopilot stays off after the reset', (await round(1)).status === 'idle' && !(await led.locator('.ctl-panel input[type=checkbox]').isChecked()));
 
+// Side tab and saved PIN: a fresh browser opens the panel by clicking the tab (no keyboard), types the PIN
+// once, and stays unlocked after a reload and after closing the panel.
+const fresh = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+await fresh.goto(`${BASE}/screen`);
+const tab = fresh.locator('.ctl-toggle');
+check('control tab is visible on the screen edge', await tab.isVisible() && (await tab.boundingBox()).x === 0);
+await tab.click();
+await fresh.waitForSelector('.ctl-panel:not(.hidden)');
+await fresh.locator('.ctl-panel input[type=password]').fill(PIN);
+await fresh.locator('.ctl-panel button[type=submit]').click();
+await fresh.waitForSelector('.ctl-panel .ctl-close');
+const saved = await fresh.evaluate(() => JSON.parse(localStorage.getItem('yep.pin')));
+check('PIN is saved without an expiry', saved && typeof saved.pin === 'string' && !('exp' in saved));
+await fresh.locator('.ctl-close').click();
+check('close button hides the panel and keeps the PIN', (await fresh.locator('.ctl-panel').evaluate((el) => el.classList.contains('hidden'))) && (await fresh.evaluate(() => !!localStorage.getItem('yep.pin'))));
+await fresh.reload();
+await fresh.waitForTimeout(2500);
+check('still unlocked after reload (no PIN prompt)', !/nhập PIN/.test(await fresh.locator('.ctl-fab').innerText()));
+await fresh.evaluate(() => localStorage.setItem('yep.pin', JSON.stringify({ pin: JSON.parse(localStorage.getItem('yep.pin')).pin, exp: 1 })));
+await fresh.reload();
+await fresh.waitForTimeout(2500);
+check('an old saved PIN with a past expiry still works', !/nhập PIN/.test(await fresh.locator('.ctl-fab').innerText()));
+await fresh.screenshot({ path: `${OUT}/04-tab.png` });
+
 check('no console errors on the LED page', errors.length === 0, errors.slice(0, 3).join(' | '));
 await browser.close();
 process.exit(results.every(Boolean) ? 0 : 1);

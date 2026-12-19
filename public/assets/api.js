@@ -125,21 +125,22 @@ export const store = {
 // The operator PIN lives in localStorage so every tab on this laptop shares it. It expires after
 // 12 hours and is removed on lock or when the server rejects it.
 const PIN_KEY = 'yep.pin';
-const PIN_TTL_MS = 12 * 60 * 60 * 1000;
 export const pinVault = {
   keyOf() {
     return NS + PIN_KEY;
   },
   load() {
     const saved = store.getJson(PIN_KEY);
-    if (saved && typeof saved.pin === 'string' && saved.exp > Date.now()) {
+    // Kept until the operator locks out (or the server rejects it): typing it again at every start is
+    // slow on stage. Old entries that still carry an expiry are accepted as they are.
+    if (saved && typeof saved.pin === 'string' && saved.pin) {
       return saved.pin;
     }
     store.remove(PIN_KEY);
     return null;
   },
   save(pin) {
-    store.setJson(PIN_KEY, { pin, exp: Date.now() + PIN_TTL_MS });
+    store.setJson(PIN_KEY, { pin });
   },
   clear() {
     store.remove(PIN_KEY);

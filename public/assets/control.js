@@ -24,7 +24,9 @@ export function initControl({ toast, refreshScreen }) {
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.className = 'ctl-toggle';
+  toggle.textContent = t('ctlTab');
   toggle.setAttribute('aria-label', t('ctlTitle'));
+  toggle.setAttribute('aria-expanded', 'false');
   const panel = document.createElement('section');
   panel.className = 'ctl-panel hidden';
   // Big start/advance button, always visible while there is a next step (or a PIN to enter).
@@ -354,7 +356,7 @@ export function initControl({ toast, refreshScreen }) {
       tick();
     }, 'btn btn-danger');
     panel.append(
-      el('h2', { textContent: t('ctlTitle') }),
+      el('div', { className: 'ctl-head' }, [el('h2', { textContent: t('ctlTitle') }), btn('×', togglePanel, 'btn btn-ghost ctl-close')]),
       statusEl,
       stepEl || '',
       el('label', { className: 'ctl-row' }, [auto, ` ${t('ctlAuto')}`]),
@@ -383,6 +385,8 @@ export function initControl({ toast, refreshScreen }) {
 
   const togglePanel = () => {
     panel.classList.toggle('hidden');
+    toggle.setAttribute('aria-expanded', String(!panel.classList.contains('hidden')));
+    toggle.classList.toggle('open', !panel.classList.contains('hidden'));
     if (!panel.classList.contains('hidden')) {
       draw();
       panel.querySelector('input')?.focus();
