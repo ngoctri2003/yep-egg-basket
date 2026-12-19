@@ -79,14 +79,18 @@ scene.add(pedestal);
 let egg = null;
 let chick = null;
 
-// Every player keeps one shell colour for the whole event, derived from their check-in token.
+// Each phone keeps one shell colour for the whole event. It is picked on first load and stored, so the egg on the
+// sign-in screen is the same egg the player smashes after checking in (the token does not exist yet at that point).
+const COLOR_KEY = 'yep.eggColor';
 function playerColor() {
-  const token = store.get(TOKEN_KEY) || '';
-  let h = 0;
-  for (let i = 0; i < token.length; i++) {
-    h = (h * 31 + token.charCodeAt(i)) >>> 0;
+  const raw = store.get(COLOR_KEY);
+  const saved = raw === null || raw === '' ? NaN : Number(raw);
+  if (Number.isInteger(saved) && saved >= 0 && saved < SHELL_COLORS.length) {
+    return saved;
   }
-  return h % SHELL_COLORS.length;
+  const pick = Math.floor(Math.random() * SHELL_COLORS.length);
+  store.set(COLOR_KEY, String(pick));
+  return pick;
 }
 
 function freshEgg(seed) {
