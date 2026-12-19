@@ -21,6 +21,7 @@ export const STRINGS = {
   ledStagePrizes: 'Quà trong các quả trứng',
   ledStageQueue: 'Thứ tự lên sân khấu',
   ledEggNo: 'Quả {n}',
+  ledCongrats: 'Chúc mừng!',
   ledDone: 'Chúc mừng các bạn đã trúng thưởng!',
   ledSound: 'Bấm vào màn hình để bật âm thanh',
 

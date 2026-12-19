@@ -42,10 +42,13 @@ const els = {
   countNum: $('countNum'),
   winners: $('winners'),
   stageLabels: $('stageLabels'),
-  stagePrizes: $('stagePrizes'),
   stageQueue: $('stageQueue'),
-  prizeList: $('prizeList'),
   queueList: $('queueList'),
+  stageReveal: $('stageReveal'),
+  stageRevealBox: $('stageRevealBox'),
+  stageRevealLabel: $('stageRevealLabel'),
+  stageRevealWho: $('stageRevealWho'),
+  stageRevealPrize: $('stageRevealPrize'),
   bottom: $('bottom'),
   soundHint: $('soundHint'),
   toast: $('toast'),
@@ -301,22 +304,25 @@ function clearStage() {
     scene.remove(entry.egg.group);
     entry.egg.dispose();
     entry.label.remove();
+    entry.top.remove();
   }
   stageEntries = [];
+  endStageReveal();
 }
 
 function stageLabel() {
   const label = document.createElement('div');
   label.className = 'stage-label';
   const name = document.createElement('div');
-  name.className = 's-name';
-  const team = document.createElement('div');
-  team.className = 's-team';
+  name.className = 's-name hidden';
   const prize = document.createElement('div');
   prize.className = 's-prize hidden';
-  label.append(name, team, prize);
-  els.stageLabels.append(label);
-  return { label, name, team, prize };
+  label.append(name, prize);
+  // The winner's name sits above the chick, the prize under the egg.
+  const top = document.createElement('div');
+  top.className = 'stage-top hidden';
+  els.stageLabels.append(label, top);
+  return { label, name, prize, top };
 }
 
 const STAGE_EGG_Y = 1.35; // low enough to leave room for the prize list and queue above
@@ -336,9 +342,8 @@ function buildStage(eggs) {
     egg.wobble = 0.7;
     scene.add(egg.group);
     const entry = { egg, ...stageLabel(), slot: data.slot, revealed: false, chick: null };
-    entry.label.style.width = `${Math.min(11.5, 92 / n)}vw`;
-    entry.name.textContent = t('ledEggNo', { n: data.slot });
-    stageEntries.push(entry);
+    entry.label.style.width = `${Math.min(11.5, 68 / n)}vw`;
+      stageEntries.push(entry);
     syncStageEntry(entry, data, false);
   });
 }
@@ -374,8 +379,8 @@ function showStagePrize(entry, data, animate) {
       }, ease.outBack);
     }
   }
-  entry.name.textContent = data.name || t('ledEggNo', { n: data.slot });
-  entry.team.textContent = t('ledEggNo', { n: data.slot });
+  entry.top.textContent = data.name || '';
+  entry.top.classList.remove('hidden');
   entry.prize.textContent = data.prize;
   entry.prize.classList.remove('hidden');
 }
@@ -390,20 +395,96 @@ async function smashStageEgg(entry, data) {
     await wait(0.3);
   }
   sfx.playCrack(1.2);
+  endStageReveal();
+  entry.label.classList.add('pending');
+  entry.top.classList.add('pending');
   showStagePrize(entry, data, true);
   sfx.playFanfare();
   burst(toScreen(entry.egg.group, 0.4), true);
+  celebrateStage(entry, data);
 }
+
+// Full-screen reveal like on the phones: the winner and prize fill the screen with rays and fireworks,
+// then shrink down to the egg they came from.
+let stageRevealTimers = [];
+let stageFireworks = null;
+let stageRevealEntry = null;
+
+function endStageReveal() {
+  stageRevealTimers.forEach(clearTimeout);
+  stageRevealTimers = [];
+  clearInterval(stageFireworks);
+  stageFireworks = null;
+  if (stageRevealEntry) {
+    stageRevealEntry.label.classList.remove('pending');
+    stageRevealEntry.top.classList.remove('pending');
+    stageRevealEntry = null;
+  }
+  els.stageReveal.classList.remove('on', 'leaving');
+  els.stageReveal.classList.add('hidden');
+  els.stageRevealBox.style.transform = '';
+}
+
+function celebrateStage(entry, data) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    entry.label.classList.remove('pending');
+    entry.top.classList.remove('pending');
+    return;
+  }
+  stageRevealEntry = entry;
+  els.stageRevealLabel.textContent = t('ledCongrats');
+  els.stageRevealWho.textContent = data.name || '';
+  els.stageRevealPrize.textContent = data.prize || '';
+  els.stageReveal.classList.remove('hidden');
+  void els.stageReveal.offsetWidth;
+  els.stageReveal.classList.add('on');
+  const spark = () =>
+    confetti({
+      particleCount: 90,
+      startVelocity: 34,
+      spread: 360,
+      gravity: 0.7,
+      ticks: 120,
+      scalar: 1.1,
+      shapes: ['circle'],
+      colors: ['#ffd978', '#f2b73f', '#fff3c4', '#e24a5a', '#ffffff'],
+      origin: { x: 0.1 + Math.random() * 0.8, y: 0.1 + Math.random() * 0.45 },
+      zIndex: 120,
+      disableForReducedMotion: true,
+    });
+  spark();
+  let n = 0;
+  stageFireworks = setInterval(() => {
+    spark();
+    if (++n >= 9) clearInterval(stageFireworks);
+  }, 420);
+  stageRevealTimers.push(setTimeout(shrinkStageReveal, 4800));
+}
+
+function shrinkStageReveal() {
+  const entry = stageRevealEntry;
+  if (!entry || els.stageReveal.classList.contains('hidden')) {
+    return;
+  }
+  clearInterval(stageFireworks);
+  const box = els.stageRevealBox.getBoundingClientRect();
+  const target = toScreen(entry.egg.group, 0.6);
+  const dx = target.x * window.innerWidth - (box.left + box.width / 2);
+  const dy = target.y * window.innerHeight - (box.top + box.height / 2);
+  els.stageReveal.classList.add('leaving');
+  els.stageRevealBox.style.transform = `translate(${dx}px, ${dy}px) scale(0.18)`;
+  stageRevealTimers.push(
+    setTimeout(() => {
+      entry.label.classList.remove('pending');
+      entry.top.classList.remove('pending');
+    }, 450),
+  );
+  stageRevealTimers.push(setTimeout(endStageReveal, 950));
+}
+els.stageReveal.addEventListener('click', shrinkStageReveal);
 
 // Prize list (taken ones crossed out) and the order of people going on stage.
 function renderStagePanels(state) {
-  const prizes = (state.stage_prizes || []).map((p) => {
-    const li = document.createElement('li');
-    li.textContent = p.name;
-    li.classList.toggle('taken', p.taken);
-    return li;
-  });
-  els.prizeList.replaceChildren(...prizes);
   const queue = roundResults(state, 3).sort((a, b) => a.slot - b.slot);
   const nowId = queue.find((r) => !r.prize)?.id;
   els.queueList.replaceChildren(
@@ -427,6 +508,12 @@ function placeStageLabels() {
     labelAnchor.project(camera);
     entry.label.style.left = `${((labelAnchor.x + 1) / 2) * w}px`;
     entry.label.style.top = `${((1 - labelAnchor.y) / 2) * h}px`;
+    // Above the chick's head: egg top is about 1.3 units at scale 1, the chick rises ~1 more.
+    labelAnchor.set(entry.egg.group.position.x, entry.egg.group.position.y + entry.egg.group.scale.y * 2.45, entry.egg.group.position.z);
+    labelAnchor.project(camera);
+    entry.top.style.left = `${((labelAnchor.x + 1) / 2) * w}px`;
+    entry.top.style.top = `${((1 - labelAnchor.y) / 2) * h}px`;
+    entry.top.style.width = entry.label.style.width;
   }
 }
 
@@ -570,7 +657,6 @@ function enterMode(mode, round, state, animate) {
       }
     }
   }
-  els.stagePrizes.classList.toggle('hidden', mode !== 'stage');
   els.stageQueue.classList.toggle('hidden', mode !== 'stage');
   if (mode === 'stage') {
     buildStage(state.eggs || []);

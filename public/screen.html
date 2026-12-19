@@ -36,14 +36,19 @@
 
     <section class="credits hidden" id="winners"></section>
     <div class="stage-labels" id="stageLabels"></div>
-    <aside class="stage-panel left hidden" id="stagePrizes">
-      <h2 data-t="ledStagePrizes"></h2>
-      <ul id="prizeList"></ul>
-    </aside>
-    <aside class="stage-panel right hidden" id="stageQueue">
+    <aside class="stage-panel queue hidden" id="stageQueue">
       <h2 data-t="ledStageQueue"></h2>
       <ol id="queueList"></ol>
     </aside>
+
+    <div class="reveal hidden" id="stageReveal">
+      <div class="rays"></div>
+      <div class="box" id="stageRevealBox">
+        <div class="r-lbl" id="stageRevealLabel"></div>
+        <div class="r-who" id="stageRevealWho"></div>
+        <div class="r-prize" id="stageRevealPrize"></div>
+      </div>
+    </div>
 
     <div class="led-bottom" id="bottom"></div>
     <div class="overlay-sound" id="soundHint" data-t="ledSound"></div>

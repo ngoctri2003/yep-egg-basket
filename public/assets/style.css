@@ -407,84 +407,120 @@ button {
 .stage-label .s-name {
   font-family: var(--serif);
   font-weight: 700;
-  font-size: 2.3vh;
+  font-size: 2.2vh;
   line-height: 1.2;
+  color: rgba(247, 240, 225, 0.8);
   text-shadow: 0 0.3vh 1vh rgba(0, 0, 0, 0.7);
-}
-.stage-label .s-team {
-  font-size: 1.6vh;
-  color: rgba(247, 240, 225, 0.65);
 }
 .stage-label .s-prize {
   display: inline-block;
-  margin-top: 1vh;
-  padding: 0.6vh 1vw;
-  border-radius: 0.6vh;
-  background: var(--gold);
+  margin-top: 0.8vh;
+  padding: 0.7vh 0.5vw;
+  border-radius: 0.8vh;
+  background: linear-gradient(180deg, #ffe49a, var(--gold));
   color: var(--ink);
   font-family: var(--serif);
-  font-style: italic;
-  font-size: 2vh;
+  font-weight: 700;
+  font-size: 2.5vh;
+  line-height: 1.12;
+  max-width: 100%;
+  box-shadow: 0 0.6vh 1.6vh rgba(0, 0, 0, 0.5);
   animation: credit-in 0.5s ease both;
+}
+/* The winner's name above the chick. */
+.stage-top {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  text-align: center;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 2.5vh;
+  line-height: 1.12;
+  color: #fff3c4;
+  text-shadow: 0 0.4vh 1.4vh rgba(0, 0, 0, 0.85);
+  animation: credit-in 0.5s ease both;
+}
+.stage-label.pending,
+.stage-top.pending {
+  visibility: hidden;
+  animation: none;
 }
 
 /* Round 3 side panels: prizes still in the eggs, and who goes on stage next */
 .stage-panel {
   position: fixed;
-  top: 20vh; /* below the round title */
-  width: 19vw;
   z-index: 4;
   pointer-events: none;
-  padding: 1.4vh 1.2vw;
-  border-radius: 1.2vh;
-  background: rgba(11, 9, 6, 0.62);
-  box-shadow: inset 0 0 0 1px var(--line);
-  backdrop-filter: blur(4px);
 }
-.stage-panel.left {
-  left: 11vw;
-}
-.stage-panel.right {
-  right: 11vw;
-  text-align: right;
+/* Who goes on stage next: one slim row under the round title, clear of the eggs. */
+.stage-panel.queue {
+  top: 21vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 88vw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2vw;
+  flex-wrap: wrap;
 }
 .stage-panel h2 {
   font-family: var(--serif);
   font-weight: 700;
-  font-size: 2.3vh;
+  font-size: 2.1vh;
   color: var(--gold);
-  margin: 0 0 1vh;
+  margin: 0;
+  white-space: nowrap;
 }
-.stage-panel ul,
 .stage-panel ol {
   margin: 0;
   padding: 0;
   list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.8vh 0.8vw;
 }
 .stage-panel li {
   font-size: 1.9vh;
-  line-height: 1.35;
-  padding: 0.35vh 0;
-  border-bottom: 1px solid rgba(217, 178, 95, 0.15);
+  line-height: 1.2;
+  padding: 0.6vh 1vw;
+  border-radius: 99px;
+  background: rgba(11, 9, 6, 0.6);
+  box-shadow: inset 0 0 0 1px var(--line);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.stage-panel #prizeList li {
-  font-family: var(--serif);
-  font-style: italic;
-}
-.stage-panel li.taken {
-  text-decoration: line-through;
-  opacity: 0.4;
 }
 .stage-panel li.done {
   opacity: 0.4;
+  text-decoration: line-through;
 }
 .stage-panel li.now {
-  color: var(--gold-light);
+  color: #2a1a00;
+  background: linear-gradient(180deg, #ffe49a, var(--gold));
+  box-shadow: none;
   font-weight: 700;
   font-size: 2.2vh;
+}
+
+/* Stage reveal on the LED: same look as the phone, sized by screen height. */
+#stageReveal .r-lbl {
+  font-size: 4.6vh;
+}
+#stageReveal .r-who {
+  font-size: 7vh;
+  margin-top: 2vh;
+  line-height: 1.1;
+  text-shadow: 0 0.5vh 2vh rgba(0, 0, 0, 0.8);
+}
+#stageReveal .r-prize {
+  font-size: 12vh;
+  margin-top: 3vh;
+}
+#stageReveal .box {
+  max-width: 90vw;
+}
+#stageReveal {
+  cursor: pointer;
 }
 
 .overlay-sound {
