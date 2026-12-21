@@ -417,6 +417,17 @@ async function smashStageEgg(entry, data) {
 let stageRevealTimers = [];
 let stageFireworks = null;
 let stageRevealEntry = null;
+let stageRevealOnAt = 0;
+
+// While the full-screen reveal covers the stage (opaque after its fade-in), drawing the 3D scene behind it is wasted work.
+function stageCovered() {
+  return (
+    stageRevealEntry !== null &&
+    els.stageReveal.classList.contains('on') &&
+    !els.stageReveal.classList.contains('leaving') &&
+    performance.now() - stageRevealOnAt > 600
+  );
+}
 
 function endStageReveal() {
   stageRevealTimers.forEach(clearTimeout);
@@ -446,6 +457,7 @@ function celebrateStage(entry, data) {
   els.stageReveal.classList.remove('hidden');
   void els.stageReveal.offsetWidth;
   els.stageReveal.classList.add('on');
+  stageRevealOnAt = performance.now();
   const spark = () =>
     confetti({
       particleCount: 90,
@@ -786,7 +798,9 @@ function frame(dt, render = true) {
   });
   if (render) {
     placeStageLabels();
-    renderer.render(scene, camera);
+    if (!stageCovered()) {
+      renderer.render(scene, camera);
+    }
   }
 }
 
