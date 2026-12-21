@@ -25,8 +25,11 @@ create table if not exists yep_members (
   id bigint generated always as identity primary key,
   email text not null unique check (email = lower(btrim(email))),
   name text not null check (length(btrim(name)) > 0),
-  team text
+  team text,
+  -- Must win a phone round (1 or 2): never lands in the stage final.
+  no_final boolean not null default false
 );
+alter table yep_members add column if not exists no_final boolean not null default false;
 
 create table if not exists yep_prizes (
   id bigint generated always as identity primary key,
@@ -280,6 +283,7 @@ begin
   select count(*) into v_pool
     from yep_entries e
    where e.round = 2
+     and not exists (select 1 from yep_members m where m.id = e.member_id and m.no_final)
      and not exists (select 1 from yep_results x
                       where x.round = 2 and not x.replaced and x.member_id = e.member_id);
   if v_pool = 0 then
@@ -290,6 +294,7 @@ begin
     from (select e.member_id, row_number() over (order by gen_random_uuid()) as rn
             from yep_entries e
            where e.round = 2
+             and not exists (select 1 from yep_members m where m.id = e.member_id and m.no_final)
              and not exists (select 1 from yep_results x
                               where x.round = 2 and not x.replaced and x.member_id = e.member_id)) q
    where q.rn <= v_prizes;
@@ -524,8 +529,9 @@ begin
     delete from yep_entries where true;
     delete from yep_checkins where true;
     delete from yep_members where true;
-    insert into yep_members (email, name, team)
-    select lower(btrim(val ->> 'email')), btrim(val ->> 'name'), nullif(btrim(coalesce(val ->> 'team', '')), '')
+    insert into yep_members (email, name, team, no_final)
+    select lower(btrim(val ->> 'email')), btrim(val ->> 'name'), nullif(btrim(coalesce(val ->> 'team', '')), ''),
+           coalesce(val ->> 'no_final', 'false') = 'true'
       from jsonb_array_elements(p_members) as e(val);
   end if;
 
@@ -652,6 +658,7 @@ language plpgsql security definer set search_path = public as $$
 declare
   v_status text;
   v_prizes int;
+  v_limit int;
   v_pool int;
   v_drawn int;
   v_stage jsonb;
@@ -698,12 +705,24 @@ begin
     return jsonb_build_object('error', 'EMPTY_POOL');
   end if;
 
+  -- Round 1 gives out only as many prizes as there are people beyond the round 2 and 3 prizes, so that
+  -- when fewer people come, the missing prizes come out of round 1 and rounds 2 and 3 stay whole.
+  v_limit := v_prizes;
+  if p_round = 1 then
+    v_limit := least(v_prizes, greatest(0, v_pool - (select count(*) from yep_prizes where round in (2, 3))));
+  end if;
+
+  -- Round 2 draws members that must win a phone round (no_final) first.
   insert into yep_results (round, member_id, prize_id, source, slot)
   select p_round, pool.member_id, pz.id, p_source, pz.rn
     from (select p.id, row_number() over (order by gen_random_uuid()) as rn
             from yep_prizes p where p.round = p_round) pz
-    join (select e.member_id, row_number() over (order by gen_random_uuid()) as rn
-            from yep_entries e where e.round = p_round) pool on pool.rn = pz.rn;
+    join (select e.member_id,
+                 row_number() over (order by case when p_round = 2 and m.no_final then 0 else 1 end,
+                                             gen_random_uuid()) as rn
+            from yep_entries e join yep_members m on m.id = e.member_id
+           where e.round = p_round) pool on pool.rn = pz.rn
+   where pz.rn <= v_limit;
   get diagnostics v_drawn = row_count;
 
   update yep_rounds set status = 'drawn', updated_at = now() where round = p_round;

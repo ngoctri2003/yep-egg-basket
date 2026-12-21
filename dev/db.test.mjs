@@ -197,17 +197,48 @@ test('more than 8 left after round 2: 8 go to the final, the rest get better luc
   assert.equal(out, 7);
 });
 
-test('fewer people than prizes: everyone left plays, extra eggs stay unclaimed', async () => {
+test('fewer people than prizes: round 1 gives up the missing prizes, rounds 2 and 3 stay whole', async () => {
   const { rpc } = await setup();
-  const { r1, r2 } = await playRounds(rpc, 35);
-  assert.equal(r1.drawn, 15);
-  assert.equal(r2.pool, 20);
+  const { r1, r2 } = await playRounds(rpc, 36);
+  assert.equal(r1.pool, 36);
+  assert.equal(r1.drawn, 13, '2 people missing: 2 round 1 prizes less');
+  assert.equal(r2.pool, 23);
   assert.equal(r2.drawn, 15);
-  assert.equal(r2.final, 5);
+  assert.equal(r2.final, 8);
   await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 3, p_status: 'drawn' });
   const state = await rpc('yep_state');
-  assert.equal(state.results.filter((r) => r.round === 3).length, 5);
+  assert.equal(state.results.filter((r) => r.round === 3).length, 8);
   assert.equal(state.eggs.length, 8);
+});
+
+test('with 35 people round 1 has 12 prizes and everyone still wins something', async () => {
+  const { rpc } = await setup();
+  const { r1, r2 } = await playRounds(rpc, 35);
+  assert.equal(r1.drawn, 12);
+  assert.equal(r2.pool, 23);
+  assert.equal(r2.final, 8);
+});
+
+test('a member flagged no_final always wins round 1 or 2 and never reaches the final', async () => {
+  const members = SAMPLE.members.slice(0, 38).map((m, i) => ({ ...m, no_final: i === 2 }));
+  for (let run = 0; run < 25; run++) {
+    const { rpc } = await setup();
+    await rpc('yep_admin_reset', { p_pin: PIN, p_round: 0 });
+    const imported = await rpc('yep_admin_import', { p_pin: PIN, p_members: members, p_prizes: SAMPLE.prizes });
+    assert.equal(imported.ok, true);
+    await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 0, p_status: 'checkin' });
+    const tokens = await checkinMany(rpc, 1, 38);
+    await rpc('yep_admin_draw', { p_pin: PIN, p_round: 1, p_source: 'checkin' });
+    await rpc('yep_admin_draw', { p_pin: PIN, p_round: 2, p_source: 'checkin' });
+    const my = await rpc('yep_my', { p_token: tokens[2] });
+    // Round 3 would show a stage entry for this person; the flagged member must not have one.
+    assert.ok(!my.rounds.some((r) => r.round === 3 && r.played), `run ${run}: flagged member reached the final`);
+    const ov = await rpc('yep_admin_overview', { p_pin: PIN });
+    const flagged = ov.members.find((m) => m.email === members[2].email);
+    const wins = ov.results.filter((x) => x.email === flagged.email && !x.replaced);
+    assert.equal(wins.length, 1, `run ${run}: flagged member must hold exactly one prize`);
+    assert.ok(wins[0].round === 1 || wins[0].round === 2, `run ${run}: prize must be from round 1 or 2`);
+  }
 });
 
 test('a late check-in during round 1 plays round 2', async () => {
@@ -465,10 +496,11 @@ test('pool smaller than prizes draws as many as possible', async () => {
   await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 0, p_status: 'checkin' });
   await checkinMany(rpc, 1, 5);
   const draw = await rpc('yep_admin_draw', { p_pin: PIN, p_round: 1, p_source: 'checkin' });
-  assert.equal(draw.drawn, 5);
+  assert.equal(draw.drawn, 0, 'with 5 people nothing is left over for round 1 after rounds 2 and 3');
   assert.equal(draw.prizes, 15);
   const r2 = await rpc('yep_admin_draw', { p_pin: PIN, p_round: 2, p_source: 'checkin' });
-  assert.equal(r2.error, 'EMPTY_POOL');
+  assert.equal(r2.pool, 5);
+  assert.equal(r2.drawn, 5);
 });
 
 test('full reset after the whole event lets everyone check in and play again', async () => {

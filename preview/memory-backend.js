@@ -183,7 +183,7 @@ export function createMemoryBackend({ pin, data } = {}) {
     if (!prizes.length) {
       return err('NO_PRIZES');
     }
-    const pool = db.entries.filter((e) => e.round === 2 && !winnerOf(2, e.member_id));
+    const pool = db.entries.filter((e) => e.round === 2 && !member(e.member_id)?.no_final && !winnerOf(2, e.member_id));
     if (!pool.length) {
       return err('EMPTY_POOL');
     }
@@ -363,6 +363,7 @@ export function createMemoryBackend({ pin, data } = {}) {
             email: trim(row.email).toLowerCase(),
             name: trim(row.name),
             team: trim(row.team) || null,
+            no_final: row.no_final === true || row.no_final === 'true',
           };
         });
       }
@@ -413,7 +414,7 @@ export function createMemoryBackend({ pin, data } = {}) {
       for (const [email, row] of wanted) {
         if (!db.members.some((m) => m.email === email)) {
           db.seq.member += 1;
-          db.members.push({ id: db.seq.member, email, name: row.name, team: row.team });
+          db.members.push({ id: db.seq.member, email, name: row.name, team: row.team, no_final: false });
           added += 1;
         }
       }
@@ -494,9 +495,14 @@ export function createMemoryBackend({ pin, data } = {}) {
         return err('EMPTY_POOL');
       }
       pool.forEach((m) => db.entries.push({ round, member_id: m.id, smashed_at: null }));
-      const people = shuffle(pool);
+      // Round 1 gives out only the prizes beyond what rounds 2 and 3 need, so absent people cost round 1 prizes.
+      const later = db.prizes.filter((p) => p.round === 2 || p.round === 3).length;
+      const limit = round === 1 ? Math.min(prizes.length, Math.max(0, pool.length - later)) : prizes.length;
+      // Round 2 draws members who must win a phone round (no_final) first.
+      const shuffled = shuffle(pool);
+      const people = round === 2 ? [...shuffled.filter((m) => m.no_final), ...shuffled.filter((m) => !m.no_final)] : shuffled;
       const gifts = shuffle(prizes);
-      const drawn = Math.min(people.length, gifts.length);
+      const drawn = Math.min(people.length, gifts.length, limit);
       for (let i = 0; i < drawn; i++) {
         addResult(round, people[i].id, gifts[i].id, p_source, i + 1);
       }
