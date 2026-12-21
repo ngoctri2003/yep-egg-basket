@@ -325,6 +325,14 @@ function stageLabel() {
   return { label, name, prize, top };
 }
 
+// Prize names look like "Final Cut – Quyền Quyết Định Cuối Cùng": the card under each egg shows only the part before
+// the dash so it stays readable from the back of the hall; the full name is shown in the big reveal.
+function shortPrize(name) {
+  const text = String(name || '');
+  const head = text.split(/\s[–—-]\s/)[0].trim();
+  return head || text;
+}
+
 const STAGE_EGG_Y = 1.35; // low enough to leave room for the prize list and queue above
 
 function buildStage(eggs) {
@@ -381,7 +389,7 @@ function showStagePrize(entry, data, animate) {
   }
   entry.top.textContent = data.name || '';
   entry.top.classList.remove('hidden');
-  entry.prize.textContent = data.prize;
+  entry.prize.textContent = shortPrize(data.prize);
   entry.prize.classList.remove('hidden');
 }
 
