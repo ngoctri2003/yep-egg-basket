@@ -24,6 +24,8 @@ let overview = null;
 let nextEggAt = 0;
 let busy = false;
 const phones = [];
+// ?absent=K leaves the last K members without a phone, to rehearse an evening when some people do not come.
+const absentCount = Math.max(0, Number(new URLSearchParams(location.search).get('absent')) || 0);
 
 const say = (key, vars) => {
   $('simStatus').textContent = t(key, vars);
@@ -216,7 +218,7 @@ function statusLine() {
   if (r(1).status !== 'idle') {
     return ['simNext'];
   }
-  return ['simCheckin', { n: overview.lobby.checkins, total }];
+  return ['simCheckin', { n: overview.lobby.checkins, total: phones.length || total }];
 }
 
 async function tick() {
@@ -226,7 +228,14 @@ async function tick() {
   busy = true;
   try {
     overview = await call('yep_admin_overview');
-    await autopilotStep(overview, act);
+    const r1 = overview.rounds.find((r) => r.round === 1);
+    if (absentCount > 0 && overview.lobby.status === 'checkin' && r1.status === 'idle' && phones.length > 0
+      && overview.lobby.checkins >= phones.length) {
+      // Everyone who is coming has checked in; the autopilot would wait for the absent ones forever.
+      await act.startRound(1);
+    } else {
+      await autopilotStep(overview, act);
+    }
     overview = await call('yep_admin_overview');
     await openNextStageEgg();
     const [key, vars] = statusLine();
@@ -274,7 +283,8 @@ async function start() {
   }
   // The LED page autopilot would race this page, so it stays off while the test runs.
   store.set('yep.auto', 'off');
-  overview.members.forEach((m, i) => phones.push(buildPhone(m, i)));
+  const coming = overview.members.slice(0, Math.max(1, overview.members.length - absentCount));
+  coming.forEach((m, i) => phones.push(buildPhone(m, i)));
   layout();
   say('simStarting', { n: phones.length });
   timer = setInterval(() => {
