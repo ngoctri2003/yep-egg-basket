@@ -63,7 +63,23 @@ const TOKEN_KEY = 'yep.token'; // one check-in for the whole event
 // 3D egg
 // ---------------------------------------------------------------------------
 
-const renderer = createRenderer(els.canvas);
+// Test page (?sim): dozens of phones in one tab would exceed the browser's WebGL context limit, so a phone only holds a
+// context while its egg is waiting to be smashed.
+const SIM = new URLSearchParams(location.search).has('sim');
+let renderer = SIM ? null : createRenderer(els.canvas);
+function releaseRenderer() {
+  if (!renderer) {
+    return;
+  }
+  renderer.dispose();
+  renderer.forceContextLoss();
+  renderer = null;
+  const fresh = els.canvas.cloneNode(false);
+  els.canvas.replaceWith(fresh);
+  els.canvas = fresh;
+  els.canvas.style.visibility = 'hidden';
+  els.canvas.addEventListener('pointerdown', onEggTap);
+}
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 50);
 camera.position.set(0, 1.2, 7.4);
@@ -109,7 +125,13 @@ let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (!els.eggStage.classList.contains('hidden')) {
+  if (SIM && ui.view !== 'smash') {
+    releaseRenderer();
+  } else if (!els.eggStage.classList.contains('hidden')) {
+    if (!renderer) {
+      renderer = createRenderer(els.canvas);
+      els.canvas.style.visibility = '';
+    }
     fitRenderer(renderer, camera);
     tickTweens(dt);
     egg.update(dt);
@@ -132,6 +154,7 @@ const drawn = (status) => status === 'drawn' || status === 'done';
 
 function show(view, title) {
   ui.view = view;
+  document.body.dataset.view = view;
   els.viewWait.classList.toggle('hidden', view !== 'wait');
   els.viewEmail.classList.toggle('hidden', view !== 'email');
   els.viewJoined.classList.toggle('hidden', view !== 'joined' && view !== 'smash');
@@ -361,7 +384,7 @@ function pulseShake(amount) {
   }, ease.linear);
 }
 
-els.canvas.addEventListener('pointerdown', async () => {
+async function onEggTap() {
   sfx.unlockAudio();
   if (ui.view !== 'smash' || smashing || !smashCtx) {
     return;
@@ -421,7 +444,8 @@ els.canvas.addEventListener('pointerdown', async () => {
     showResult(outcome, true);
   }
   smashing = false;
-});
+}
+els.canvas.addEventListener('pointerdown', onEggTap);
 
 // ---------------------------------------------------------------------------
 // Check-in

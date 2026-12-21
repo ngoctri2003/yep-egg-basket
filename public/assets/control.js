@@ -3,6 +3,7 @@
 // -> final round. The only manual moves are "advance now" and the reset/export/prize tools.
 import { rpc, store, pinVault, ApiError } from './api.js';
 import { t, errorText } from './i18n.vi.js';
+import { autopilotStep } from './autopilot.js';
 
 const DEFAULT_SECONDS = 120;
 const TICK_MS = 2000;
@@ -114,37 +115,19 @@ export function initControl({ toast, refreshScreen }) {
 
   // ---- autopilot ----------------------------------------------------------
 
-  async function autopilot() {
-    const [r1, r2, r3] = [round(1), round(2), round(3)];
-    const total = overview.members.length;
-    if (overview.lobby.status === 'idle' && r1.status === 'idle') {
-      await call('yep_admin_set_status', { p_round: 0, p_status: 'checkin' });
-      return;
-    }
-    if (overview.lobby.status === 'checkin' && r1.status === 'idle' && total > 0 && overview.lobby.checkins >= total) {
-      await startRound(1);
-      return;
-    }
-    for (const r of [r1, r2]) {
-      if (r.status !== 'drawn') {
-        continue;
-      }
-      if (!store.get(deadlineKey(r.round))) {
-        store.set(deadlineKey(r.round), String(Date.now() + seconds() * 1000));
-      }
-      if (r.smashed >= r.players) {
-        await finishRound(r.round);
-        return;
-      }
-    }
-    if (r1.status === 'done' && r2.status === 'idle') {
-      await startRound(2);
-    } else if (r2.status === 'done' && r3.status === 'idle' && r3.winners > 0) {
-      await openFinal();
-    } else if (r3.status === 'drawn' && (overview.eggs || []).length && overview.eggs.every((e) => e.smashed)) {
-      await call('yep_admin_set_status', { p_round: 3, p_status: 'done' });
-    }
-  }
+  const autopilot = () =>
+    autopilotStep(overview, {
+      openCheckin: () => call('yep_admin_set_status', { p_round: 0, p_status: 'checkin' }),
+      startRound,
+      finishRound,
+      openFinal,
+      closeFinal: () => call('yep_admin_set_status', { p_round: 3, p_status: 'done' }),
+      ensureDeadline: (n) => {
+        if (!store.get(deadlineKey(n))) {
+          store.set(deadlineKey(n), String(Date.now() + seconds() * 1000));
+        }
+      },
+    });
 
   async function tick() {
     if (!pin || busy) {
@@ -360,6 +343,7 @@ export function initControl({ toast, refreshScreen }) {
       statusEl,
       stepEl || '',
       el('label', { className: 'ctl-row' }, [auto, ` ${t('ctlAuto')}`]),
+      el('div', { className: 'ctl-row' }, [btn(t('ctlSim'), () => window.open('sim', '_blank'), 'btn')]),
       el('label', { className: 'ctl-row' }, [`${t('ctlSeconds')} `, secs]),
       el('div', { className: 'ctl-row' }, [resetFrom, resetBtn]),
       el('div', { className: 'ctl-row' }, [

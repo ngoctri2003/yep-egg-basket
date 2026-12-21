@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>YEP 2026 - test</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="assets/style.css" />
+    <script src="config.js"></script>
+    <style>
+      body.sim { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #0b0906; overflow: hidden; }
+      .sim-bar { display: flex; align-items: center; gap: 16px; padding: 8px 16px; background: #17120c; border-bottom: 1px solid var(--line); flex: none; }
+      .sim-bar strong { font-size: 18px; color: var(--gold-light); }
+      .sim-bar .sim-status { flex: 1; font-size: 15px; font-weight: 700; }
+      .sim-bar .sim-note { color: #f0b3b3; font-size: 14px; }
+      .sim-grid { flex: 1; min-height: 0; position: relative; }
+      .sim-tile { position: absolute; display: flex; flex-direction: column; }
+      .sim-tile .sim-name { height: 18px; font-size: 12px; font-weight: 700; color: var(--gold-light); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .sim-tile .sim-frame { position: relative; overflow: hidden; border-radius: 10px; box-shadow: 0 0 0 2px #3a2f1d; }
+      .sim-tile iframe { position: absolute; left: 0; top: 0; width: 390px; height: 800px; border: 0; transform-origin: 0 0; background: #0b0906; }
+    </style>
+  </head>
+  <body class="sim">
+    <div class="sim-bar">
+      <strong id="simTitle"></strong>
+      <span class="sim-status" id="simStatus"></span>
+      <span class="sim-note" id="simNote"></span>
+      <button type="button" class="btn btn-ghost" id="simStop"></button>
+    </div>
+    <div class="sim-grid" id="simGrid"></div>
+    <script type="module" src="assets/sim.js"></script>
+  </body>
+</html>
