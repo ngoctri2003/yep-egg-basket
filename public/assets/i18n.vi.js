@@ -1,6 +1,6 @@
 // Vietnamese UI strings (localization file; the only place with Vietnamese text in the codebase).
 export const STRINGS = {
-  appName: 'Rổ trứng may mắn',
+  appName: 'Egg Roulette',
   eventName: 'YEP 2026 · DSS Cannes',
   roundTitle1: 'Lượt 1 · Quà remote',
   roundTitle2: 'Lượt 2 · Quà ăn uống',
@@ -8,14 +8,14 @@ export const STRINGS = {
   roundShort: 'Lượt {n}',
 
   // LED screen
-  ledIdle: 'Sắp mở rổ trứng!',
+  ledIdle: 'Sắp mở Egg Roulette!',
   ledLobbyTitle: 'Bỏ trứng vào rổ',
-  ledTicketHead: 'Vé vào rổ trứng',
+  ledTicketHead: 'Vé vào Egg Roulette',
   ledScan: 'Quét mã, nhập email công ty để bỏ trứng vào rổ',
   ledCheckins: 'quả trứng đã vào rổ',
   ledClosed: 'Mở điện thoại và đập trứng của bạn!',
   ledHatched: 'quả đã nở',
-  ledDrawnBackup: 'Rổ trứng đang nở...',
+  ledDrawnBackup: 'Egg Roulette đang nở...',
   ledStage: 'Mời các bạn có tên lên sân khấu đập trứng!',
   ledStageNow: 'Mời {name} lên chọn và đập một quả trứng!',
   ledStagePrizes: 'Quà trong các quả trứng',
@@ -75,7 +75,7 @@ export const STRINGS = {
   ctlImportOk: 'Đã nạp {prizes} quà',
 
   // Phone
-  phoneNotOpen: 'Rổ trứng chưa mở. Chờ MC mở check-in nhé!',
+  phoneNotOpen: 'Egg Roulette chưa mở. Chờ MC mở check-in nhé!',
   phoneCheckinClosed: 'Đã hết giờ bỏ trứng vào rổ. Cảm ơn bạn đã ghé!',
   phoneMissed: 'Bạn vào rổ sau khi lượt 2 đã bắt đầu nên không kịp chơi. Cảm ơn bạn!',
   phoneLobbyTitle: 'Bỏ trứng vào rổ',
@@ -83,7 +83,7 @@ export const STRINGS = {
   phoneEmailLabel: 'Email công ty',
   phoneEmailPlaceholder: 'ten@dssolution.jp',
   phoneJoin: 'Bỏ trứng vào rổ',
-  phoneTicket: 'Vé vào rổ trứng',
+  phoneTicket: 'Vé vào Egg Roulette',
   phoneTicketSub: 'Check-in một lần, chơi cả các lượt',
   phoneJoining: 'Đang bỏ trứng...',
   phoneHello: 'Chào {name}!',
@@ -97,7 +97,7 @@ export const STRINGS = {
   phoneWonEarlierNote: 'Bạn đã nhận quà ở lượt 1 nên nhường lượt 2 cho các bạn khác. Giữ màn hình này để nhận voucher nhé!',
   phoneLose: 'Chúc bạn may mắn lần sau!',
   phoneLoseNext: 'Bạn sẽ được chơi tiếp ở lượt 2. Chờ MC mở lượt 2 nhé!',
-  phoneLoseEnd: 'Cảm ơn bạn đã tham gia rổ trứng YEP 2026!',
+  phoneLoseEnd: 'Cảm ơn bạn đã tham gia Egg Roulette YEP 2026!',
   phoneFinalLabel: 'Chúc mừng bạn đã vào',
   phoneFinalName: 'Vòng cuối cùng',
   phoneFinalNote: 'Vòng cuối diễn ra trên sân khấu. Chờ MC gọi tên rồi lên chọn một quả trứng nhé!',
@@ -105,7 +105,7 @@ export const STRINGS = {
 
 
   // Preview harness
-  previewTitle: 'Bản xem trước · Rổ trứng may mắn',
+  previewTitle: 'Bản xem trước · Egg Roulette',
   previewNote:
     'Bản này chạy hoàn toàn trong trình duyệt với dữ liệu mẫu 70 member và 38 quà, cùng luật bốc thăm như bản thật. Bấm "Thêm 10 người check-in" vài lần; khi mọi người đã check-in LED tự bốc lượt 1, hoặc bấm phím P trên LED để bắt đầu ngay. Tải lại trang là làm lại từ đầu. Mã QR trên LED chỉ quét được ở bản deploy thật.',
   previewPin: 'Mã PIN điều khiển: {pin}',

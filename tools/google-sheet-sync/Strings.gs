@@ -1,10 +1,10 @@
 // Vietnamese UI strings for Code.gs (localization file).
 var YEP_STRINGS = {
   menu: 'YEP',
-  menuSync: 'Đồng bộ danh sách lên tool rổ trứng',
+  menuSync: 'Đồng bộ danh sách lên tool Egg Roulette',
   menuForgetPin: 'Quên mã PIN đã lưu',
-  title: 'Rổ trứng YEP',
-  confirm: 'Đồng bộ {n} email ở tab đầu tiên lên tool rổ trứng?\n\nEmail mới sẽ được thêm, tên được cập nhật, email không còn trong Sheet sẽ bị xoá khỏi tool.',
+  title: 'Egg Roulette YEP',
+  confirm: 'Đồng bộ {n} email ở tab đầu tiên lên tool Egg Roulette?\n\nEmail mới sẽ được thêm, tên được cập nhật, email không còn trong Sheet sẽ bị xoá khỏi tool.',
   noRows: 'Không thấy dòng nào có email ở cột B của tab đầu tiên.',
   emptyNames: 'Các dòng sau có email nhưng thiếu tên ở cột A: {rows}. Hãy bổ sung rồi đồng bộ lại.',
   pinTitle: 'Mã PIN điều khiển',

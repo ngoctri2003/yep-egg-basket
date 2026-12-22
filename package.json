@@ -1,7 +1,7 @@
 {
   "name": "yep-egg-basket",
   "version": "1.0.0",
-  "description": "YEP 2026 lucky egg basket draw (LED screen, phone smash, operator panel)",
+  "description": "YEP 2026 Egg Roulette lucky draw (LED screen, phone smash, operator panel)",
   "scripts": {
     "dev": "node scripts/copy-vendor.mjs && node dev/server.mjs",
     "test": "node --test dev/db.test.mjs && YEP_TEST_BACKEND=memory node --test dev/db.test.mjs",

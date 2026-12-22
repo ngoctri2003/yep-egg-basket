@@ -1333,3 +1333,149 @@ details summary {
 .stage-panel li.done {
   display: none;
 }
+
+/* ------------------------------------------------------------------ Projector legibility
+   One sturdy face (Be Vietnam Pro, heavy) everywhere, solid colours, no gradient-filled or outlined lettering, a plain dark
+   shadow for contrast, and larger minimum sizes on the LED screen. Kept last so it wins over the earlier looks. */
+:root {
+  --display: 'Be Vietnam Pro', 'Segoe UI', Roboto, Arial, sans-serif;
+}
+.led-title,
+.reveal .r-prize,
+#stageReveal .r-prize,
+.winner .w-prize,
+.checkin-count .num,
+.phone h1 {
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  -webkit-text-fill-color: currentColor;
+  -webkit-text-stroke: 0;
+  filter: none;
+  animation: none;
+  font-weight: 800;
+  letter-spacing: 0;
+  color: #ffe08a;
+  text-shadow: 0 0.06em 0 #000, 0 0 0.3em rgba(0, 0, 0, 0.95), 0 0.1em 0.5em rgba(0, 0, 0, 0.8);
+}
+.award .prize {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  -webkit-text-stroke: 0;
+  filter: none;
+  color: #2a1a00;
+  text-shadow: none;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+.reveal .r-who,
+.reveal .r-lbl,
+.stage-top,
+.winner .w-name,
+.stage-label .s-name {
+  -webkit-text-stroke: 0;
+  paint-order: normal;
+  color: #ffffff;
+  font-weight: 800;
+  text-shadow: 0 0.06em 0 #000, 0 0 0.3em rgba(0, 0, 0, 0.95), 0 0.1em 0.5em rgba(0, 0, 0, 0.8);
+}
+.reveal .r-lbl,
+.stage-top {
+  color: #ffe08a;
+}
+.award .who,
+.award .lbl {
+  -webkit-text-stroke: 0;
+  paint-order: normal;
+  text-shadow: none;
+  color: #2a1a00;
+  font-weight: 800;
+}
+.stage-label .s-prize {
+  background: #ffe08a;
+  color: #1a0f00;
+  border: 0.35vh solid #000;
+  box-shadow: 0 0.5vh 0 #000;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  font-weight: 800;
+}
+.led-event,
+.led-bottom,
+.led-bottom .count,
+.ticket-head,
+.ticket-sub,
+.ticket-url,
+.winner .w-team,
+.winner .w-prize,
+.stage-panel h2,
+.stage-panel li,
+.checkin-count .lbl,
+.overlay-sound {
+  font-family: var(--sans);
+  font-weight: 800;
+  letter-spacing: 0;
+}
+.led-title {
+  font-size: 7.4vh;
+}
+.led-event {
+  font-size: 2.8vh;
+}
+.led-bottom {
+  font-size: 4vh;
+  color: #fff3c4;
+  text-shadow: 0 0.1em 0 #000, 0 0 0.4em rgba(0, 0, 0, 0.95);
+}
+.ticket-head {
+  font-size: 4.8vh;
+}
+.ticket-sub {
+  font-size: 3vh;
+  color: #4a3410;
+}
+.ticket-url {
+  font-size: 3vh;
+}
+.checkin-count .lbl {
+  font-size: 3.2vh;
+}
+.winner .w-name {
+  font-size: 3.1vh;
+}
+.winner .w-team {
+  font-size: 2.4vh;
+  color: rgba(255, 255, 255, 0.88);
+}
+.winner .w-prize {
+  font-size: 2.7vh;
+}
+.stage-top {
+  font-size: 3.2vh;
+}
+.stage-label .s-prize {
+  font-size: 3.2vh;
+}
+.stage-panel h2 {
+  font-size: 2.8vh;
+}
+.stage-panel li {
+  font-size: 2.6vh;
+}
+.stage-panel li.now {
+  font-size: 3vh;
+}
+.overlay-sound {
+  font-size: 2.2vh;
+  color: rgba(255, 255, 255, 0.9);
+}
+#stageReveal .r-lbl {
+  font-size: 5vh;
+}
+#stageReveal .r-who {
+  font-size: 8vh;
+}
+#stageReveal .r-prize {
+  font-size: 11vh;
+  line-height: 1.12;
+}

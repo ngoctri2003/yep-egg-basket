@@ -1,4 +1,4 @@
-# Rổ trứng may mắn · YEP 2026
+# Egg Roulette · YEP 2026
 
 Tool quay thưởng cho phần trao quà YEP 2026: rổ trứng 3D trên màn hình LED, mọi người check-in một lần, đập trứng trên điện thoại ở lượt 1 và 2, người vào vòng cuối lên sân khấu đập trứng.
 
@@ -29,9 +29,9 @@ Cài một lần (khoảng 3 phút):
 1. Mở Google Sheet danh sách (tab đầu tiên: cột A họ tên, cột B email công ty, cột C team nếu có; dòng tiêu đề không bắt buộc).
 2. Menu **Tiện ích mở rộng → Apps Script**. Xoá nội dung có sẵn, dán `tools/google-sheet-sync/Code.gs` vào file `Code.gs`.
 3. Bấm **+ → Tập lệnh**, đặt tên `Strings`, dán `tools/google-sheet-sync/Strings.gs`. Bấm Lưu.
-4. Tải lại Sheet. Menu **YEP** xuất hiện. Lần đầu bấm **YEP → Đồng bộ danh sách lên tool rổ trứng**, Google hỏi quyền (đọc Sheet, gọi máy chủ ngoài): chấp nhận. Nhập mã PIN điều khiển một lần; mã chỉ lưu riêng cho tài khoản Google của bạn.
+4. Tải lại Sheet. Menu **YEP** xuất hiện. Lần đầu bấm **YEP → Đồng bộ danh sách lên tool Egg Roulette**, Google hỏi quyền (đọc Sheet, gọi máy chủ ngoài): chấp nhận. Nhập mã PIN điều khiển một lần; mã chỉ lưu riêng cho tài khoản Google của bạn.
 
-Mỗi lần sửa Sheet, bấm lại **YEP → Đồng bộ danh sách lên tool rổ trứng**. Email mới được thêm, tên được cập nhật, email bị xoá khỏi Sheet bị xoá khỏi tool; ai đã check-in vẫn giữ check-in. Người đã trúng hoặc đã vào vòng cuối không xoá được. Đồng bộ được cả trong lúc sự kiện đang diễn ra.
+Mỗi lần sửa Sheet, bấm lại **YEP → Đồng bộ danh sách lên tool Egg Roulette**. Email mới được thêm, tên được cập nhật, email bị xoá khỏi Sheet bị xoá khỏi tool; ai đã check-in vẫn giữ check-in. Người đã trúng hoặc đã vào vòng cuối không xoá được. Đồng bộ được cả trong lúc sự kiện đang diễn ra.
 
 Sheet vẫn để riêng tư. Không publish Google Sheet ra web: danh sách có email nhân viên.
 
