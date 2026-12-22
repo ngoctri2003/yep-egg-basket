@@ -198,7 +198,7 @@ function winnerCard(result, fresh) {
   }
   const prize = document.createElement('div');
   prize.className = 'w-prize';
-  prize.textContent = result.prize;
+  prize.textContent = shortPrize(result.prize);
   card.append(name, prize);
   return card;
 }

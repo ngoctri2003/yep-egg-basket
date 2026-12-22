@@ -1428,14 +1428,14 @@ details summary {
   text-shadow: 0 0.1em 0 #000, 0 0 0.4em rgba(0, 0, 0, 0.95);
 }
 .ticket-head {
-  font-size: 4.8vh;
+  font-size: 4.2vh;
 }
 .ticket-sub {
-  font-size: 3vh;
+  font-size: 2.5vh;
   color: #4a3410;
 }
 .ticket-url {
-  font-size: 3vh;
+  font-size: 2.4vh;
 }
 .checkin-count .lbl {
   font-size: 3.2vh;
