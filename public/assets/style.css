@@ -1479,3 +1479,7 @@ details summary {
   font-size: 11vh;
   line-height: 1.12;
 }
+
+.led-title {
+  margin-bottom: 0.8vh;
+}
