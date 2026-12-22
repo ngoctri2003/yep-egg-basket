@@ -103,12 +103,12 @@ export function initControl({ toast, refreshScreen }) {
       return null;
     }
     if (r1.status === 'idle') return { label: t('ctlStartRound', { n: 1 }), run: () => startRound(1) };
-    if (r1.status === 'drawn') return { label: t('ctlFinishRound', { n: 1 }), run: () => finishRound(1) };
+    if (r1.status === 'drawn') return { label: t('ctlFinishRound', { n: 1 }), finish: true, run: () => finishRound(1) };
     if (r2.status === 'idle') return { label: t('ctlStartRound', { n: 2 }), run: () => startRound(2) };
-    if (r2.status === 'drawn') return { label: t('ctlFinishRound', { n: 2 }), run: () => finishRound(2) };
+    if (r2.status === 'drawn') return { label: t('ctlFinishRound', { n: 2 }), finish: true, run: () => finishRound(2) };
     if (r3.status === 'idle' && r3.winners > 0) return { label: t('ctlOpenFinal'), run: openFinal };
     if (r3.status === 'drawn') {
-      return { label: t('ctlFinishFinal'), run: () => call('yep_admin_set_status', { p_round: 3, p_status: 'done' }) };
+      return { label: t('ctlFinishFinal'), finish: true, run: () => call('yep_admin_set_status', { p_round: 3, p_status: 'done' }) };
     }
     return null;
   }
@@ -169,7 +169,7 @@ export function initControl({ toast, refreshScreen }) {
   function drawFab() {
     const step = pin ? nextStep() : null;
     fab.textContent = pin ? step?.label || '' : t('ctlFabUnlock');
-    fab.title = pin && step && step.label.startsWith('Kết thúc') ? t('ctlFinishHint') : '';
+    fab.title = pin && step && step.finish ? t('ctlFinishHint') : '';
     fab.dataset.mode = pin ? (step ? 'step' : 'none') : 'unlock';
   }
   fab.addEventListener('click', async () => {

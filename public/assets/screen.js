@@ -325,7 +325,7 @@ function stageLabel() {
   return { label, name, prize, top };
 }
 
-// Prize names look like "Final Cut – Quyền Quyết Định Cuối Cùng": the card under each egg shows only the part before
+// Prize names look like "<English title> – <Vietnamese subtitle>": the card under each egg shows only the part before
 // the dash so it stays readable from the back of the hall; the full name is shown in the big reveal.
 function shortPrize(name) {
   const text = String(name || '');
