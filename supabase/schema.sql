@@ -790,6 +790,8 @@ begin
   update yep_results set revealed_at = now() + (slot * interval '1 millisecond')
    where round = p_round and not replaced and revealed_at is null;
   get diagnostics v_count = row_count;
+  -- Players who did not smash in time are opened for them, so their phone shows the result too.
+  update yep_entries set smashed_at = coalesce(smashed_at, now()) where round = p_round;
   insert into yep_audit (action, detail) values ('reveal_all', jsonb_build_object('round', p_round, 'count', v_count));
   return jsonb_build_object('ok', true, 'count', v_count);
 end $$;

@@ -573,6 +573,9 @@ export function createMemoryBackend({ pin, data } = {}) {
         r.revealed_at = new Date(Date.parse(base) + r.slot).toISOString();
       }
       lastTime = Math.max(lastTime, Date.parse(base) + Math.max(0, ...pending.map((r) => r.slot)));
+      db.entries.filter((e) => e.round === round).forEach((e) => {
+        e.smashed_at = e.smashed_at || base;
+      });
       return { ok: true, count: pending.length };
     },
 

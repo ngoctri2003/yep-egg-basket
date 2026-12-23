@@ -273,6 +273,26 @@ test('backup mode draws from all members without phones', async () => {
   assert.equal(state.results.filter((r) => r.round === 1).length, 15);
 });
 
+test('opening all eggs at round end also shows the result on phones that never tapped', async () => {
+  const { rpc } = await setup();
+  const { tokens } = await playRounds(rpc, 38);
+  const before = await rpc('yep_my', { p_token: tokens[0] });
+  assert.equal(before.rounds[0].smashed, false);
+  assert.equal(before.rounds[0].played, true);
+  await rpc('yep_admin_reveal_all', { p_pin: PIN, p_round: 1 });
+  await rpc('yep_admin_set_status', { p_pin: PIN, p_round: 1, p_status: 'done' });
+  for (const token of tokens) {
+    const my = await rpc('yep_my', { p_token: token });
+    if (my.rounds[0].played) {
+      assert.equal(my.rounds[0].smashed, true, 'every round 1 player is marked as smashed');
+      assert.equal(typeof my.rounds[0].won, 'boolean', 'and sees won / not won');
+    }
+  }
+  const overview = await rpc('yep_admin_overview', { p_pin: PIN });
+  const r1 = overview.rounds.find((r) => r.round === 1);
+  assert.equal(r1.smashed, r1.players);
+});
+
 test('final round: whoever smashes an egg gets the prize hidden in it', async () => {
   const { rpc } = await setup();
   await playRounds(rpc, 38);
