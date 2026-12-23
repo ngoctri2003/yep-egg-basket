@@ -122,6 +122,10 @@ export function initControl({ toast, refreshScreen }) {
       finishRound,
       openFinal,
       closeFinal: () => call('yep_admin_set_status', { p_round: 3, p_status: 'done' }),
+      deadlineReached: (n) => {
+        const deadline = Number(store.get(deadlineKey(n)));
+        return deadline > 0 && Date.now() >= deadline;
+      },
       ensureDeadline: (n) => {
         if (!store.get(deadlineKey(n))) {
           store.set(deadlineKey(n), String(Date.now() + seconds() * 1000));

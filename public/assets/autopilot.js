@@ -19,7 +19,8 @@ export async function autopilotStep(overview, act) {
       continue;
     }
     act.ensureDeadline(r.round);
-    if (r.smashed >= r.players) {
+    // Everyone has smashed, or time is up: open the eggs nobody opened (rounds 1 and 2 only, never the final).
+    if (r.smashed >= r.players || act.deadlineReached?.(r.round)) {
       await act.finishRound(r.round);
       return;
     }

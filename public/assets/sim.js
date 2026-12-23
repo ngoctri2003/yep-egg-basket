@@ -179,6 +179,10 @@ const act = {
   finishRound,
   openFinal: () => call('yep_admin_set_status', { p_round: 3, p_status: 'drawn' }),
   closeFinal: () => call('yep_admin_set_status', { p_round: 3, p_status: 'done' }),
+  deadlineReached: (n) => {
+    const deadline = Number(store.get(deadlineKey(n)));
+    return deadline > 0 && Date.now() >= deadline;
+  },
   ensureDeadline: (n) => {
     if (!store.get(deadlineKey(n))) {
       const seconds = Math.max(10, Number(store.get('yep.roundSeconds')) || 90);
