@@ -136,7 +136,7 @@ const LAYOUTS = {
   idle: { x: 0, y: -0.75, s: 0.84 },
   checkin: { x: 0.3, y: -0.85, s: 0.78 },
   drawn: { x: -3.5, y: -0.85, s: 0.74 },
-  done: { x: -3.5, y: -7, s: 0.001 },
+  done: { x: -3.5, y: -0.85, s: 0.74 }, // between rounds: the basket stays on screen next to the winners
   stage: { x: 0, y: -7, s: 0.001 },
 };
 
@@ -647,12 +647,12 @@ function enterMode(mode, round, state, animate) {
   els.qrCard.classList.toggle('hidden', mode !== 'checkin');
   els.countBox.classList.toggle('hidden', mode !== 'checkin');
   els.winners.classList.toggle('hidden', mode !== 'drawn' && mode !== 'done');
-  els.winners.classList.toggle('full', mode === 'done');
+  els.winners.classList.remove('full');
   els.winners.replaceChildren();
   const roundInfo = state.rounds?.find((r) => r.round === round);
   const prizeCount = roundInfo ? Math.max(roundInfo.prizes, roundInfo.winners) : 0;
   // Keep every winner card on screen: add columns when a round has many prizes.
-  const columns = mode === 'done' ? (prizeCount > 24 ? 4 : 3) : prizeCount > 16 ? 3 : 2;
+  const columns = prizeCount > 16 ? 3 : 2;
   els.winners.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
   if (mode !== 'stage') {
     clearStage();
@@ -669,7 +669,7 @@ function enterMode(mode, round, state, animate) {
   }
   if (mode === 'drawn' || mode === 'done') {
     const info = state.rounds.find((r) => r.round === round);
-    setPileCount(mode === 'drawn' ? pileEggs.length : 0, false); // the basket is full once closed
+    setPileCount(pileEggs.length, false); // the basket stays full once closed
     for (const result of roundResults(state, round)) {
       if (result.prize) {
         shownIds.add(result.id);
