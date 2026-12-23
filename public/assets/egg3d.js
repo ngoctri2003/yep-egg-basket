@@ -860,6 +860,12 @@ export function createRenderer(canvas) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
+  // Without preventDefault a lost WebGL context never comes back and the 3D scene stays blank for good.
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    console.warn('WebGL context lost; waiting for the browser to restore it');
+  });
+  canvas.addEventListener('webglcontextrestored', () => console.warn('WebGL context restored'));
   return renderer;
 }
 

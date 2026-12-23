@@ -424,8 +424,10 @@ function stageCovered() {
   return (
     stageRevealEntry !== null &&
     els.stageReveal.classList.contains('on') &&
+    !els.stageReveal.classList.contains('hidden') &&
     !els.stageReveal.classList.contains('leaving') &&
-    performance.now() - stageRevealOnAt > 600
+    performance.now() - stageRevealOnAt > 600 &&
+    performance.now() - stageRevealOnAt < 9000 // safety: never skip drawing for longer than a reveal can last
   );
 }
 

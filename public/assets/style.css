@@ -570,9 +570,8 @@ button {
 }
 .ctl-fab {
   position: fixed;
-  left: 50%;
-  bottom: 11vh;
-  transform: translateX(-50%);
+  right: 2vw;
+  top: 2vh;
   z-index: 12;
   padding: 1.6vh 3.4vh;
   border: 0;
