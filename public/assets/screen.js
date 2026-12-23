@@ -28,7 +28,7 @@ import {
 } from './egg3d.js';
 import { rpc, playUrl, pinVault, ApiError } from './api.js';
 import { initControl } from './control.js';
-import { t, applyI18n, roundTitle, errorText } from './i18n.vi.js';
+import { t, applyI18n, errorText } from './i18n.vi.js';
 import * as sfx from './sfx.js';
 
 const $ = (id) => document.getElementById(id);
@@ -643,7 +643,7 @@ function enterMode(mode, round, state, animate) {
   current.round = round;
   shownIds = new Set();
 
-  els.title.textContent = round ? roundTitle(round) : t(mode === 'checkin' ? 'ledLobbyTitle' : 'appName');
+  els.title.textContent = round ? '' : t(mode === 'checkin' ? 'ledLobbyTitle' : 'appName');
   els.qrCard.classList.toggle('hidden', mode !== 'checkin');
   els.countBox.classList.toggle('hidden', mode !== 'checkin');
   els.winners.classList.toggle('hidden', mode !== 'drawn' && mode !== 'done');

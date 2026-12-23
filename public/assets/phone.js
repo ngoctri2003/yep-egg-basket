@@ -20,7 +20,7 @@ import {
   SHELL_COLORS,
 } from './egg3d.js';
 import { rpc, store, ApiError } from './api.js';
-import { t, applyI18n, roundTitle, errorText } from './i18n.vi.js';
+import { t, applyI18n, errorText } from './i18n.vi.js';
 import * as sfx from './sfx.js';
 
 const $ = (id) => document.getElementById(id);
@@ -223,7 +223,7 @@ function showSmash(round, name, token) {
   els.helloMsg.textContent = t('phoneHello', { name });
   els.joinedMsg.textContent = t('phoneSmashHint');
   els.taps.textContent = t('phoneTapsLeft', { n: TAPS_TO_BREAK });
-  show('smash', roundTitle(round));
+  show('smash');
   // Browsers only allow vibration after the person has touched the page.
   if (navigator.vibrate && navigator.userActivation?.hasBeenActive) {
     navigator.vibrate([80, 60, 80]);
@@ -254,7 +254,7 @@ function showResult(outcome, animate) {
   els.prizeWho.textContent = outcome.name || '';
   els.resultNote.textContent = t(outcome.noteKey);
   endReveal(true);
-  show('result', roundTitle(outcome.round));
+  show('result');
   if (animate && happy) {
     celebrate(outcome);
   }

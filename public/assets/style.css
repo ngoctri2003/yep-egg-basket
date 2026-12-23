@@ -571,7 +571,7 @@ button {
 .ctl-fab {
   position: fixed;
   left: 50%;
-  bottom: 8.5vh;
+  bottom: 11vh;
   transform: translateX(-50%);
   z-index: 12;
   padding: 1.6vh 3.4vh;
@@ -1483,3 +1483,7 @@ details summary {
 .led-title {
   margin-bottom: 0.8vh;
 }
+
+/* No heading while a round is playing (players must not see round names or numbers). */
+.led-title:empty { display: none; }
+.phone .p-round:empty { display: none; }

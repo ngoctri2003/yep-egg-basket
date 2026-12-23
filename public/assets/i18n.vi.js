@@ -2,10 +2,6 @@
 export const STRINGS = {
   appName: 'Egg Roulette',
   eventName: 'YEP 2026 · DSS Cannes',
-  roundTitle1: 'Quà remote',
-  roundTitle2: 'Quà ăn uống',
-  roundTitle3: 'Nghỉ ngơi thư giãn',
-  roundShort: 'Egg Roulette',
 
   // LED screen
   ledIdle: 'Sắp mở Egg Roulette!',
@@ -157,10 +153,6 @@ export function errorText(code, detail) {
   const key = `err_${code}`;
   const detailText = Array.isArray(detail) ? detail.join(', ') : detail ?? '';
   return STRINGS[key] ? t(key, { detail: detailText, cols: detailText }) : t('err_UNKNOWN');
-}
-
-export function roundTitle(round) {
-  return STRINGS[`roundTitle${round}`] ?? t('roundShort', { n: round });
 }
 
 // Fills every element that has data-t="key" with the matching string.
