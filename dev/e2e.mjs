@@ -67,7 +67,7 @@ for (const token of entries.slice(0, entries.length / 2)) await api('yep_smash',
 await led.keyboard.press('p');
 await led.waitForSelector('.ctl-panel:not(.hidden)');
 await led.screenshot({ path: `${OUT}/02-panel.png` });
-await led.locator('.ctl-panel button', { hasText: 'Kết thúc lượt 1' }).click();
+await led.locator('.ctl-panel button', { hasText: 'Kết thúc' }).click();
 await waitFor('round 2 drawn', async () => (await round(2)).status === 'drawn', 30000);
 const r1 = await round(1);
 check('finishing round 1 opens the remaining eggs', r1.status === 'done' && r1.revealed === r1.winners, `${r1.revealed}/${r1.winners}`);
