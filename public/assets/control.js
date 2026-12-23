@@ -5,7 +5,7 @@ import { rpc, store, pinVault, ApiError } from './api.js';
 import { t, errorText } from './i18n.vi.js';
 import { autopilotStep } from './autopilot.js';
 
-const DEFAULT_SECONDS = 90;
+const DEFAULT_SECONDS = 60;
 const TICK_MS = 2000;
 
 const deadlineKey = (round) => `yep.deadline.${round}`;

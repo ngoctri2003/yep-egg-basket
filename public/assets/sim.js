@@ -163,7 +163,7 @@ function drivePhone(phone, now) {
 
 async function startRound(n) {
   await call('yep_admin_draw', { p_round: n, p_source: 'checkin' });
-  const seconds = Math.max(10, Number(store.get('yep.roundSeconds')) || 90);
+  const seconds = Math.max(10, Number(store.get('yep.roundSeconds')) || 60);
   store.set(deadlineKey(n), String(Date.now() + seconds * 1000));
 }
 
@@ -185,7 +185,7 @@ const act = {
   },
   ensureDeadline: (n) => {
     if (!store.get(deadlineKey(n))) {
-      const seconds = Math.max(10, Number(store.get('yep.roundSeconds')) || 90);
+      const seconds = Math.max(10, Number(store.get('yep.roundSeconds')) || 60);
       store.set(deadlineKey(n), String(Date.now() + seconds * 1000));
     }
   },
